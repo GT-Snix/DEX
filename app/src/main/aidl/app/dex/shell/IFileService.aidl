@@ -1,0 +1,17 @@
+package app.dex.shell;
+
+// Runs inside the Shizuku (shell user) process. Paths are absolute.
+interface IFileService {
+    void destroy() = 16777114;
+    void exit() = 1;
+    String[] list(String path) = 2;
+    long size(String path) = 3;
+    boolean exists(String path) = 4;
+    boolean mkdir(String path) = 5;
+    boolean rename(String from, String to) = 6;
+    boolean deleteTree(String path) = 7;
+    boolean copy(String from, String to) = 8;
+    String diskStats() = 9;
+    boolean trimCaches() = 10;
+    int count(String path) = 11;
+}

@@ -1,0 +1,198 @@
+package app.dex
+
+import android.app.Application
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.webkit.MimeTypeMap
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.FileProvider
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.dex.fs.Fs
+import app.dex.fs.NeedsShizuku
+import app.dex.fs.Node
+import app.dex.safety.Guard
+import app.dex.safety.Trash
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+sealed interface Screen {
+    data object Home : Screen
+    data class Browse(val path: String) : Screen
+    data class Search(val root: String) : Screen
+    data class Preview(val path: String) : Screen
+    data object Cleaner : Screen
+    data object Trash : Screen
+}
+
+enum class SortBy { NAME, DATE, SIZE, TYPE }
+
+class Model(app: Application) : AndroidViewModel(app) {
+    private val prefs = app.getSharedPreferences("dex", Context.MODE_PRIVATE)
+
+    val stack = mutableStateListOf<Screen>(Screen.Home)
+    val screen get() = stack.last()
+
+    var showHidden by mutableStateOf(prefs.getBoolean("hidden", false)); private set
+    var grid by mutableStateOf(prefs.getBoolean("grid", false)); private set
+    var sortBy by mutableStateOf(SortBy.valueOf(prefs.getString("sort", "NAME")!!)); private set
+    var sortDesc by mutableStateOf(prefs.getBoolean("desc", false)); private set
+    val pins = mutableStateListOf<String>().apply { addAll(prefs.getStringSet("pins", emptySet())!!.sorted()) }
+
+    /** Copy/cut buffer. */
+    var clip by mutableStateOf<List<String>>(emptyList()); private set
+    var clipCut by mutableStateOf(false); private set
+
+    /** A running long operation ("Copying 3 items"), or null. */
+    var busy by mutableStateOf<String?>(null); private set
+    /** One-line message shown at the bottom, cleared by the UI. */
+    var toast by mutableStateOf<String?>(null)
+    /** Bumped whenever files change, so open folders reload. */
+    var tick by mutableStateOf(0); private set
+
+    /** Last listing per folder: going back shows instantly, then refreshes. */
+    val listCache = HashMap<String, List<Node>>()
+
+    fun go(s: Screen) { stack.add(s) }
+    fun back(): Boolean { if (stack.size <= 1) return false; stack.removeAt(stack.lastIndex); return true }
+    fun home() { stack.clear(); stack.add(Screen.Home) }
+    fun browse(path: String) = go(Screen.Browse(path))
+
+    fun toggleHidden() { showHidden = !showHidden; prefs.edit().putBoolean("hidden", showHidden).apply() }
+    fun toggleGrid() { grid = !grid; prefs.edit().putBoolean("grid", grid).apply() }
+    fun sort(by: SortBy) {
+        if (sortBy == by) sortDesc = !sortDesc else { sortBy = by; sortDesc = by == SortBy.DATE || by == SortBy.SIZE }
+        prefs.edit().putString("sort", sortBy.name).putBoolean("desc", sortDesc).apply()
+    }
+    fun togglePin(path: String) {
+        if (path in pins) pins.remove(path) else pins.add(path)
+        prefs.edit().putStringSet("pins", pins.toSet()).apply()
+    }
+
+    fun arrange(list: List<Node>): List<Node> {
+        val visible = if (showHidden) list else list.filter { !it.hidden }
+        val cmp: Comparator<Node> = when (sortBy) {
+            SortBy.NAME -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }
+            SortBy.DATE -> compareBy { it.modified }
+            SortBy.SIZE -> compareBy { it.size }
+            SortBy.TYPE -> compareBy<Node> { it.ext }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }
+        }
+        val c = if (sortDesc) cmp.reversed() else cmp
+        // Folders always first, like every desktop file manager.
+        return visible.sortedWith(compareBy<Node> { !it.isDir }.then(c))
+    }
+
+    fun changed() { tick++ }
+
+    private fun work(label: String, block: suspend () -> String?) {
+        if (busy != null) { toast = "Wait for \"$busy\" to finish"; return }
+        busy = label
+        viewModelScope.launch {
+            val msg = try { withContext(Dispatchers.IO) { block() } }
+                catch (_: NeedsShizuku) { "That needs Shizuku. Connect it from the home screen." }
+                catch (e: Exception) { "Failed: ${e.message}" }
+            busy = null
+            changed()
+            if (msg != null) toast = msg
+        }
+    }
+
+    // --- file operations ---
+
+    fun copy(paths: List<String>) { clip = paths; clipCut = false; toast = "${paths.size} copied. Open a folder and paste." }
+    fun cut(paths: List<String>) {
+        val blocked = paths.filter { Guard.check(it).level == Guard.Level.BLOCKED }
+        if (blocked.isNotEmpty()) { toast = Guard.check(blocked[0]).reason; return }
+        clip = paths; clipCut = true; toast = "${paths.size} cut. Open a folder and paste."
+    }
+    fun clearClip() { clip = emptyList() }
+
+    fun paste(dest: String) {
+        val items = clip; val move = clipCut
+        if (items.any { dest == it || dest.startsWith("$it/") }) { toast = "Can't put a folder inside itself."; return }
+        work(if (move) "Moving ${items.size}" else "Copying ${items.size}") {
+            var failed = 0
+            for (src in items) {
+                val name = src.substringAfterLast('/')
+                if (move && src.substringBeforeLast('/') == dest) continue
+                val target = "$dest/${Fs.freeName(dest, name)}"
+                val ok = if (move) Fs.rename(src, target) || (Fs.copy(src, target) && Fs.deleteTree(src))
+                         else Fs.copy(src, target)
+                if (!ok) failed++
+            }
+            if (move) clip = emptyList()
+            if (failed > 0) "$failed of ${items.size} failed" else null
+        }
+    }
+
+    fun trash(paths: List<String>) = work("Moving ${paths.size} to trash") {
+        val moved = paths.count { Trash.put(it) }
+        if (moved == paths.size) "Moved $moved to trash" else "Moved $moved of ${paths.size}. The rest couldn't be moved and were left alone."
+    }
+
+    fun rename(path: String, newName: String) {
+        val clean = newName.trim()
+        if (clean.isEmpty() || '/' in clean) { toast = "Names can't be empty or contain /"; return }
+        if (Guard.check(path).level == Guard.Level.BLOCKED) { toast = Guard.check(path).reason; return }
+        work("Renaming") {
+            val target = "${path.substringBeforeLast('/')}/$clean"
+            when {
+                Fs.exists(target) -> "Something called \"$clean\" is already there"
+                Fs.rename(path, target) -> null
+                else -> "Couldn't rename"
+            }
+        }
+    }
+
+    fun mkdir(parent: String, name: String) = work("Creating folder") {
+        val n = name.trim()
+        if (n.isEmpty() || '/' in n) "Names can't be empty or contain /"
+        else if (Fs.exists("$parent/$n")) "\"$n\" already exists"
+        else if (Fs.mkdir("$parent/$n")) null else "Couldn't create the folder"
+    }
+
+    fun restore(items: List<Trash.Item>) = work("Restoring ${items.size}") {
+        val bad = items.count { Trash.restore(it) == null }
+        if (bad == 0) "Restored ${items.size}" else "$bad couldn't be restored"
+    }
+
+    fun purge(items: List<Trash.Item>) = work("Deleting ${items.size} forever") {
+        items.forEach(Trash::purge); "Deleted forever"
+    }
+
+    // --- opening files in other apps ---
+
+    fun mime(name: String): String =
+        MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase()) ?: "*/*"
+
+    private fun uri(ctx: Context, path: String) = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", File(path))
+
+    /** Images and text open in DEX's own quick look; everything else goes to the app the user picks. */
+    fun openFile(ctx: Context, n: Node) {
+        if (n.ext in app.dex.ui.imageExt || n.ext in app.dex.ui.textExt) go(Screen.Preview(n.path)) else open(ctx, n.path)
+    }
+
+    fun open(ctx: Context, path: String) {
+        if (Fs.restricted(path)) { toast = "Other apps can't open files inside Android/data. Copy it out first."; return }
+        val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri(ctx, path), mime(path))
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        try { ctx.startActivity(Intent.createChooser(i, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        catch (_: ActivityNotFoundException) { toast = "No app can open this" }
+    }
+
+    fun share(ctx: Context, paths: List<String>) {
+        val files = paths.filter { !Fs.restricted(it) && File(it).isFile }
+        if (files.isEmpty()) { toast = "Only files outside Android/data can be shared"; return }
+        val uris = ArrayList(files.map { uri(ctx, it) })
+        val i = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0]).setType(mime(files[0]))
+                else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris).setType("*/*")
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        ctx.startActivity(Intent.createChooser(i, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}
