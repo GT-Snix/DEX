@@ -54,9 +54,7 @@ fun Preview(m: Model, path: String) {
     val ctx = LocalContext.current
     val ext = path.substringAfterLast('.', "").lowercase()
     Column(Modifier.fillMaxSize().background(C.bg)) {
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { m.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
-            Text(path.substringAfterLast('/'), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, modifier = Modifier.weight(1f))
+        TopBar(path.substringAfterLast('/'), onBack = { m.back() }) {
             IconButton(onClick = { m.share(ctx, listOf(path)) }) { Icon(Icons.Rounded.Share, "Share") }
             IconButton(onClick = { m.open(ctx, path) }) { Icon(Icons.AutoMirrored.Rounded.OpenInNew, "Open with") }
         }

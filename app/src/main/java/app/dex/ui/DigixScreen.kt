@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,7 +76,7 @@ suspend fun startDigix(ctx: Context) {
     }
 }
 
-/** Small card for places that need Digix. Hidden once it's running. */
+/** One-line card for places that need Digix: "Get full access with Digix  [Configure]". Hidden once it's running. */
 @Composable
 fun DigixCard(onOpen: () -> Unit) {
     if (Digix.state.value == Digix.State.READY) return
@@ -83,14 +84,14 @@ fun DigixCard(onOpen: () -> Unit) {
     val scope = rememberCoroutineScope()
     val paired = Wireless.paired(ctx)
     val starting = Digix.state.value == Digix.State.STARTING
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.panel).padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 4.dp)) {
-        Text(if (paired) "Digix is off" else "Set up Digix for full access", style = MaterialTheme.typography.titleMedium)
-        Text(Digix.problem.value ?: "Android hides Android/data and Android/obb from every file manager. Digix, DEX's built-in helper, can reach them and trim app caches.",
-            style = MaterialTheme.typography.bodySmall, color = if (Digix.problem.value != null) C.warn else C.dim, modifier = Modifier.padding(top = 4.dp, end = 8.dp))
-        Row(Modifier.align(Alignment.End)) {
-            TextButton(onClick = onOpen) { Text(if (paired) "Details" else "Set up", color = C.dim) }
-            if (paired) TextButton(onClick = { scope.launch { startDigix(ctx) } }, enabled = !starting) { Text(if (starting) "Starting…" else "Start") }
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(C.panel)
+        .border(1.dp, C.line, RoundedCornerShape(8.dp)).padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (paired) "Digix is off. Start it for full access" else "Get full access with Digix", fontSize = 14.sp, modifier = Modifier.weight(1f))
+            if (paired) Pill(if (starting) "Starting…" else "Start", filled = true) { if (!starting) scope.launch { startDigix(ctx) } }
+            else Pill("Configure", filled = true, onClick = onOpen)
         }
+        Digix.problem.value?.let { Text(it, fontSize = 12.sp, color = C.warn, modifier = Modifier.padding(top = 6.dp)) }
     }
 }
 
@@ -103,10 +104,8 @@ fun DigixScreen(m: Model) {
     val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { PairingService.start(ctx) }
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { m.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
-            Text("Digix", style = MaterialTheme.typography.titleLarge)
-        }
+        TopBar("Digix", onBack = { m.back() })
+        Spacer(Modifier.height(16.dp))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).clip(CircleShape).background(when (st) { Digix.State.READY -> C.ok; Digix.State.STARTING -> C.warn; else -> C.faint }))

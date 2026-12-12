@@ -17,6 +17,14 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import app.dex.ui.BottomNav
+import app.dex.ui.QuickLookSheet
+import app.dex.ui.SettingsScreen
+import app.dex.ui.Tab
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -68,7 +76,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Light status bar icons on the dark strip, dark navigation icons on cream.
+        enableEdgeToEdge(
+            statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+        )
         Pkgs.init(this)
         if (savedInstanceState == null) handle(intent)
         setContent { DexTheme { if (granted) App(m) else AskAccess() } }
@@ -122,42 +134,59 @@ class MainActivity : ComponentActivity() {
 fun App(m: Model) {
     val holder = rememberSaveableStateHolder()
     BackHandler(m.stack.size > 1) { m.back() }
+    val s = m.screen
+    val tab = when (s) {
+        Screen.Home -> Tab.HOME
+        is Screen.Browse, is Screen.Search, is Screen.Preview -> Tab.BROWSE
+        Screen.Cleaner, Screen.Trash -> Tab.CLEAN
+        else -> null
+    }
+    fun goTab(t: Tab) {
+        m.home()
+        when (t) { Tab.BROWSE -> m.browse(m.lastBrowse); Tab.CLEAN -> m.go(Screen.Cleaner); Tab.HOME -> {} }
+    }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(C.bg).windowInsetsPadding(WindowInsets.safeDrawing)) {
-        val wide = maxWidth >= 600.dp
-        val s = m.screen
-        Column(Modifier.fillMaxSize()) {
-            m.busy?.let { b ->
-                LinearProgressIndicator(Modifier.fillMaxWidth(), color = C.accent, trackColor = C.raised)
-                Text(b, style = MaterialTheme.typography.bodySmall, color = C.dim, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
-            }
-            Row(Modifier.weight(1f)) {
-                // On tablets and in landscape, Places stays on the left like a desktop sidebar.
-                if (wide && s !is Screen.Home) {
-                    Box(Modifier.width(300.dp).fillMaxHeight()) { Home(m, wide = true) }
-                    VerticalDivider(color = C.line)
+    Column(Modifier.fillMaxSize().background(C.bg)) {
+        // Dark strip behind the status bar, above the red header.
+        Box(Modifier.fillMaxWidth().background(C.ink).windowInsetsTopHeight(WindowInsets.statusBars))
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
+            val wide = maxWidth >= 600.dp
+            Column(Modifier.fillMaxSize()) {
+                m.busy?.let { b ->
+                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = C.accent, trackColor = C.panel)
+                    Text(b, style = MaterialTheme.typography.bodySmall, color = C.dim, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
                 }
-                Box(Modifier.weight(1f).fillMaxHeight()) {
-                    // Each stack entry keeps its own scroll position when you come back to it.
-                    holder.SaveableStateProvider("${m.stack.size}:$s") {
-                        when (s) {
-                            Screen.Home -> Home(m, wide = false)
-                            is Screen.Browse -> Browser(m, s.path, showBack = true)
-                            is Screen.Search -> SearchScreen(m, s.root)
-                            is Screen.Preview -> Preview(m, s.path)
-                            Screen.Cleaner -> CleanerScreen(m)
-                            Screen.Trash -> TrashScreen(m)
-                            Screen.Digix -> DigixScreen(m)
+                Row(Modifier.weight(1f)) {
+                    // On tablets and in landscape, Home stays on the left like a desktop sidebar.
+                    if (wide && s !is Screen.Home) {
+                        Box(Modifier.width(320.dp).fillMaxHeight()) { Home(m, wide = true) }
+                        VerticalDivider(color = C.line)
+                    }
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                        // Each stack entry keeps its own scroll position when you come back to it.
+                        holder.SaveableStateProvider("${m.stack.size}:$s") {
+                            when (s) {
+                                Screen.Home -> Home(m, wide = false)
+                                is Screen.Browse -> Browser(m, s.path, showBack = false)
+                                is Screen.Search -> SearchScreen(m, s.root)
+                                is Screen.Preview -> Preview(m, s.path)
+                                Screen.Cleaner -> CleanerScreen(m)
+                                Screen.Trash -> TrashScreen(m)
+                                Screen.Digix -> DigixScreen(m)
+                                Screen.Settings -> SettingsScreen(m)
+                            }
                         }
                     }
                 }
+                if (s !is Screen.Preview && s !is Screen.Search) BottomNav(tab, ::goTab)
             }
-        }
-        m.toast?.let { t ->
-            LaunchedEffect(t) { delay(3500); if (m.toast == t) m.toast = null }
-            Box(Modifier.align(Alignment.BottomCenter).padding(16.dp).padding(bottom = 64.dp).clip(RoundedCornerShape(12.dp)).background(C.raised).padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(t, style = MaterialTheme.typography.bodyMedium)
+            m.toast?.let { t ->
+                LaunchedEffect(t) { delay(3500); if (m.toast == t) m.toast = null }
+                Box(Modifier.align(Alignment.BottomCenter).padding(16.dp).padding(bottom = 70.dp).clip(RoundedCornerShape(10.dp)).background(C.ink).padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Text(t, style = MaterialTheme.typography.bodyMedium, color = C.onInk)
+                }
             }
         }
     }
+    QuickLookSheet(m)
 }

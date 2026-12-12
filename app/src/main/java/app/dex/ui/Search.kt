@@ -1,5 +1,6 @@
 package app.dex.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -71,11 +72,11 @@ fun SearchScreen(m: Model, root: String) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { m.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+        Row(Modifier.fillMaxWidth().background(C.red).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { m.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = C.onRed) }
             TextField(q, { q = it }, singleLine = true, modifier = Modifier.weight(1f).focusRequester(focus),
                 placeholder = { Text("Search in ${crumbs(root).last().first}") },
-                colors = TextFieldDefaults.colors(focusedContainerColor = C.panel, unfocusedContainerColor = C.panel, focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent))
+                colors = TextFieldDefaults.colors(focusedContainerColor = C.raised, unfocusedContainerColor = C.raised, focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent))
         }
         Text(when {
             q.trim().length < 2 -> "Type at least 2 letters"
@@ -85,7 +86,7 @@ fun SearchScreen(m: Model, root: String) {
         LazyColumn(Modifier.weight(1f)) {
             items(hits, key = { it.path }) { n ->
                 Column {
-                    FileRow(n, false, false, { if (n.isDir) m.browse(n.path) else m.openFile(ctx, n) }, { m.browse(n.parent) })
+                    FileRow(n, 0, false, false, { if (n.isDir) m.browse(n.path) else m.openFile(ctx, n) }, { m.browse(n.parent) })
                     Text(n.parent.removePrefix(Fs.root).ifEmpty { "/" }, color = C.faint, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 72.dp, bottom = 4.dp))
                 }
             }

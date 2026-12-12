@@ -52,13 +52,11 @@ fun TrashScreen(m: Model) {
     val chosen = list.map { it.first }.filter { it.id in sel }
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { m.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
-            Text("Trash", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            if (list.isNotEmpty()) TextButton(onClick = { ask = list.map { it.first } }) { Text("Empty", color = C.danger) }
+        TopBar("Trash", onBack = { m.back() }) {
+            if (list.isNotEmpty()) TextButton(onClick = { ask = list.map { it.first } }) { Text("Empty", color = C.onRed) }
         }
         Text("Items are deleted for good after 30 days. Total ${fmtSize(list.sumOf { it.second })}.",
-            color = C.dim, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 20.dp))
+            color = C.dim, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp))
         when {
             items == null -> Hint("Loading…")
             list.isEmpty() -> Hint("Trash is empty.")

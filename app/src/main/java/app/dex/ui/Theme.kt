@@ -2,7 +2,8 @@ package app.dex.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -13,31 +14,46 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+/** Light "catalogue" palette: cream paper, red header, ink card, amber actions. */
 object C {
-    val bg = Color(0xFF111316)
-    val panel = Color(0xFF191C20)
-    val raised = Color(0xFF22262B)
-    val line = Color(0xFF2B3036)
-    val text = Color(0xFFECEEF0)
-    val dim = Color(0xFF9AA2AB)
-    val faint = Color(0xFF656D76)
-    val accent = Color(0xFFE9B949)   // folder amber
-    val onAccent = Color(0xFF1B1405)
-    val steel = Color(0xFFB8C2CC)
-    val danger = Color(0xFFE5675C)
-    val warn = Color(0xFFE9A23B)
-    val ok = Color(0xFF7CC38A)
+    val bg = Color(0xFFF2EADB)       // cream paper
+    val panel = Color(0xFFF8F2E6)    // cards and rows
+    val raised = Color(0xFFFBF7EF)   // dialogs, sheets
+    val line = Color(0xFFD9CEBA)
+    val text = Color(0xFF1F1C17)
+    val dim = Color(0xFF6C6457)
+    val faint = Color(0xFF9B927F)
+    val accent = Color(0xFFE6AE3A)   // amber buttons and selection
+    val onAccent = Color(0xFF2A1F08)
+    val steel = Color(0xFF3A352C)    // icon ink
+    val red = Color(0xFFBC3A2E)      // header bar
+    val onRed = Color(0xFFFFF6EC)
+    val ink = Color(0xFF1C1C1A)      // storage card, status bar
+    val onInk = Color(0xFFF2EADB)
+    val danger = Color(0xFFC0392B)
+    val warn = Color(0xFFA8691A)
+    val ok = Color(0xFF2E7D32)
+    // storage categories
+    val catImages = Color(0xFF4CAF50)
+    val catVideo = Color(0xFF26A69A)
+    val catDocs = Color(0xFF4A7FD6)
+    val catAudio = Color(0xFF9C5BD6)
+    val catApps = Color(0xFFE6AE3A)
+    val catOther = Color(0xFF8A8478)
+    val catFree = Color(0xFF3A3A37)
 }
+
+val Mono = FontFamily.Monospace
 
 @Composable
 fun DexTheme(content: @Composable () -> Unit) {
-    val scheme = darkColorScheme(
+    val scheme = lightColorScheme(
         primary = C.accent, onPrimary = C.onAccent,
         secondary = C.steel, onSecondary = C.bg,
         background = C.bg, onBackground = C.text,
         surface = C.bg, onSurface = C.text,
         surfaceVariant = C.panel, onSurfaceVariant = C.dim,
-        surfaceContainer = C.panel, surfaceContainerHigh = C.raised, surfaceContainerHighest = C.raised,
+        surfaceContainer = C.raised, surfaceContainerHigh = C.raised, surfaceContainerHighest = C.raised,
         surfaceContainerLow = C.panel, surfaceContainerLowest = C.bg,
         outline = C.line, outlineVariant = C.line,
         error = C.danger,
@@ -70,8 +86,7 @@ fun fmtDate(ms: Long): String {
     val now = Calendar.getInstance(); val c = Calendar.getInstance().apply { timeInMillis = ms }
     val pattern = when {
         now.get(Calendar.YEAR) == c.get(Calendar.YEAR) && now.get(Calendar.DAY_OF_YEAR) == c.get(Calendar.DAY_OF_YEAR) -> "'Today' HH:mm"
-        now.get(Calendar.YEAR) == c.get(Calendar.YEAR) -> "d MMM, HH:mm"
-        else -> "d MMM yyyy"
+        else -> "dd MMM yyyy"
     }
     return SimpleDateFormat(pattern, Locale.getDefault()).format(Date(ms))
 }

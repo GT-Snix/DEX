@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.ViewList
 import androidx.compose.material3.Checkbox
@@ -65,6 +66,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import app.dex.Model
 import app.dex.Screen
 import app.dex.SortBy
@@ -104,9 +107,11 @@ fun Browser(m: Model, path: String, showBack: Boolean) {
     var nodes by remember(path) { mutableStateOf(m.listCache[path]) }
     var error by remember(path) { mutableStateOf<String?>(null) }
     val sel = remember(path) { mutableStateListOf<String>() }
+    var filter by remember(path) { mutableStateOf(Filter.ALL) }
     var dialog by remember { mutableStateOf<Dialog?>(null) }
     var menu by remember { mutableStateOf(false) }
     val shellState = Digix.state.value
+    m.lastBrowse = path
 
     LaunchedEffect(path, m.tick, shellState) {
         try {
@@ -119,41 +124,40 @@ fun Browser(m: Model, path: String, showBack: Boolean) {
         } catch (_: NeedsDigix) { error = "digix"; nodes = emptyList() }
         catch (e: Exception) { error = e.message ?: "Couldn't open this folder"; nodes = emptyList() }
     }
-    val shown = remember(nodes, m.showHidden, m.sortBy, m.sortDesc) { nodes?.let(m::arrange) }
+    val arranged = remember(nodes, m.showHidden, m.sortBy, m.sortDesc) { nodes?.let(m::arrange) }
+    val shown = remember(arranged, filter) { arranged?.filter { filter.matches(it) } }
+    val available = remember(arranged) { Filter.entries.filter { f -> f == Filter.ALL || arranged?.any { f.matches(it) } == true } }
     val selecting = sel.isNotEmpty()
     BackHandler(selecting) { sel.clear() }
+    BackHandler(!selecting && filter != Filter.ALL) { filter = Filter.ALL }
 
     fun tap(n: Node) {
         when {
             selecting -> if (n.path in sel) sel.remove(n.path) else sel.add(n.path)
             n.isDir -> m.browse(n.path)
-            else -> m.openFile(ctx, n)
+            else -> { m.quickLookNo = (shown?.indexOf(n) ?: -1) + 1; m.quickLook = n }
         }
     }
     fun long(n: Node) { if (n.path !in sel) sel.add(n.path) }
 
     Column(Modifier.fillMaxSize()) {
-        // --- top bar ---
+        // --- red header ---
         if (selecting) {
-            Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { sel.clear() }) { Icon(Icons.Rounded.Close, "Cancel") }
-                Text("${sel.size} selected", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            TopBar("${sel.size} selected", onBack = { sel.clear() }) {
                 IconButton(onClick = { shown?.let { l -> sel.clear(); sel.addAll(l.map { it.path }) } }) { Icon(Icons.Rounded.SelectAll, "Select all") }
             }
         } else {
-            Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (showBack) IconButton(onClick = { m.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } else Spacer(Modifier.width(12.dp))
-                Text(crumbs(path).last().first, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            TopBar("Browse / ${crumbs(path).last().first}", onBack = if (showBack) ({ m.back() }) else null) {
                 IconButton(onClick = { m.go(Screen.Search(path)) }) { Icon(Icons.Rounded.Search, "Search here") }
-                IconButton(onClick = { m.toggleGrid() }) { Icon(if (m.grid) Icons.Rounded.ViewList else Icons.Rounded.GridView, "Change view") }
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "More") }
-                    DropdownMenu(menu, { menu = false }) {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, "View and sort") }
+                    DropdownMenu(menu, { menu = false }, containerColor = C.raised) {
                         SortBy.entries.forEach { s ->
                             val arrow = if (m.sortBy == s) if (m.sortDesc) "  ↓" else "  ↑" else ""
                             DropdownMenuItem({ Text("Sort by ${s.name.lowercase()}$arrow") }, { m.sort(s); menu = false })
                         }
-                        HorizontalDivider()
+                        HorizontalDivider(color = C.line)
+                        DropdownMenuItem({ Text(if (m.grid) "List view" else "Grid view") }, { m.toggleGrid(); menu = false })
                         DropdownMenuItem({ Text(if (m.showHidden) "Hide hidden files" else "Show hidden files") }, { m.toggleHidden(); menu = false })
                         DropdownMenuItem({ Text("New folder") }, { dialog = Dialog.NewFolder; menu = false })
                         DropdownMenuItem({ Text(if (path in m.pins) "Unpin from Places" else "Pin to Places") }, { m.togglePin(path); menu = false })
@@ -163,21 +167,31 @@ fun Browser(m: Model, path: String, showBack: Boolean) {
                 }
             }
         }
-        // --- path bar: every segment is a button, long-press to type a path ---
+        // --- path: every segment is a button, long-press to type a path ---
         val c = crumbs(path)
         val crumbState = rememberLazyListState()
         LaunchedEffect(path) { crumbState.scrollToItem(c.lastIndex.coerceAtLeast(0)) }
-        LazyRow(state = crumbState, contentPadding = PaddingValues(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(34.dp)) {
+        LazyRow(state = crumbState, contentPadding = PaddingValues(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(36.dp)) {
             itemsIndexed(c) { i, (label, p) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (i > 0) Icon(Icons.Rounded.ChevronRight, null, tint = C.faint, modifier = Modifier.size(16.dp))
-                    Text(label, style = MaterialTheme.typography.bodyMedium, color = if (i == c.lastIndex) C.text else C.dim,
+                    Text(label, fontSize = 14.sp, color = if (i == c.lastIndex) C.text else C.dim, fontWeight = if (i == c.lastIndex) FontWeight.SemiBold else FontWeight.Normal,
                         modifier = Modifier.clip(RoundedCornerShape(6.dp))
                             .combinedClickable(onClick = { if (p != path) m.browse(p) }, onLongClick = { dialog = Dialog.GoTo })
                             .padding(horizontal = 6.dp, vertical = 4.dp))
                 }
             }
         }
+        // --- type filters ---
+        if (available.size > 1) LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 6.dp)) {
+            items(available) { f -> Chip(f.label, f == filter) { filter = f } }
+        }
+        val all = arranged?.size ?: 0
+        val sortWord = when (m.sortBy) { SortBy.NAME -> "name"; SortBy.DATE -> "date"; SortBy.SIZE -> "size"; SortBy.TYPE -> "type" }
+        Text(
+            (if (filter == Filter.ALL) "$all items" else "${shown?.size ?: 0} of $all items") + " • Sorted by $sortWord",
+            fontSize = 12.sp, color = C.dim, modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp),
+        )
         HorizontalDivider(color = C.line)
 
         // --- content ---
@@ -192,12 +206,12 @@ fun Browser(m: Model, path: String, showBack: Boolean) {
                 }
                 error != null -> Hint(error!!)
                 list == null -> Hint("Loading…")
-                list.isEmpty() -> Hint(if (nodes.isNullOrEmpty()) "Empty folder" else "Only hidden files here. Show them from the ⋮ menu.")
-                m.grid -> LazyVerticalGrid(GridCells.Adaptive(96.dp), contentPadding = PaddingValues(8.dp, 8.dp, 8.dp, 96.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                list.isEmpty() -> Hint(if (nodes.isNullOrEmpty()) "Empty folder" else if (filter != Filter.ALL) "Nothing of that type here." else "Only hidden files here. Show them from the sort menu.")
+                m.grid -> LazyVerticalGrid(GridCells.Adaptive(100.dp), contentPadding = PaddingValues(10.dp, 10.dp, 10.dp, 24.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(list, key = { it.path }) { n -> FileTile(n, n.path in sel, { tap(n) }, { long(n) }) }
                 }
-                else -> LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
-                    items(list, key = { it.path }) { n -> FileRow(n, n.path in sel, selecting, { tap(n) }, { long(n) }) }
+                else -> LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+                    itemsIndexed(list, key = { _, n -> n.path }) { i, n -> FileRow(n, i + 1, n.path in sel, selecting, { tap(n) }, { long(n) }) }
                 }
             }
         }
@@ -207,18 +221,18 @@ fun Browser(m: Model, path: String, showBack: Boolean) {
             val one = sel.singleOrNull()
             Row(Modifier.fillMaxWidth().background(C.panel).padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                 Action(Icons.Rounded.ContentCopy, "Copy") { m.copy(sel.toList()); sel.clear() }
-                Action(Icons.Rounded.ContentCut, "Cut") { m.cut(sel.toList()); if (m.clip.isNotEmpty()) sel.clear() }
+                Action(Icons.Rounded.ContentCut, "Move") { m.cut(sel.toList()); if (m.clip.isNotEmpty()) sel.clear() }
                 if (one != null) Action(Icons.Rounded.DriveFileRenameOutline, "Rename") { dialog = Dialog.Rename(one) }
                 Action(Icons.Rounded.Share, "Share") { m.share(ctx, sel.toList()) }
                 Action(Icons.Rounded.Info, "Info") { dialog = Dialog.Info(sel.toList()) }
                 Action(Icons.Rounded.Delete, "Delete") { dialog = Dialog.Delete(sel.toList()) }
             }
         } else if (m.clip.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().background(C.panel).padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().background(C.ink).padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.ContentPaste, null, tint = C.accent, modifier = Modifier.size(20.dp))
-                Text(" ${m.clip.size} ${if (m.clipCut) "to move" else "to copy"}", modifier = Modifier.weight(1f), color = C.dim)
-                TextButton(onClick = { m.clearClip() }) { Text("Cancel", color = C.dim) }
-                TextButton(onClick = { m.paste(path) }, enabled = m.busy == null) { Text(if (m.clipCut) "Move here" else "Paste here") }
+                Text("  ${m.clip.size} ${if (m.clipCut) "to move" else "to copy"}", modifier = Modifier.weight(1f), color = C.onInk)
+                TextButton(onClick = { m.clearClip() }) { Text("Cancel", color = C.onInk.copy(alpha = 0.7f)) }
+                Pill(if (m.clipCut) "Move here" else "Paste here", filled = true) { if (m.busy == null) m.paste(path) }
             }
         }
     }
@@ -246,7 +260,7 @@ private fun Action(icon: ImageVector, label: String, onClick: () -> Unit) {
 
 /** Lists what will go to the trash, what is protected and why, and warns about careful items. */
 @Composable
-private fun DeleteDialog(paths: List<String>, onDismiss: () -> Unit, onConfirm: (List<String>) -> Unit) {
+fun DeleteDialog(paths: List<String>, onDismiss: () -> Unit, onConfirm: (List<String>) -> Unit) {
     val verdicts = remember(paths) { paths.associateWith { Guard.check(it) } }
     val blocked = verdicts.filter { it.value.level == Guard.Level.BLOCKED }
     val careful = verdicts.filter { it.value.level == Guard.Level.CAREFUL }

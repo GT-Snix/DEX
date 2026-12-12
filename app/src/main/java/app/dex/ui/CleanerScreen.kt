@@ -74,10 +74,9 @@ fun CleanerScreen(m: Model) {
     val chosenBytes = chosen.sumOf { it.bytes }
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { m.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
-            Text("Cleaner", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            if (groups != null && status == null) TextButton(onClick = ::scan) { Text("Scan again") }
+        TopBar("Clean", onBack = if (m.stack.size > 1) ({ m.back() }) else null) {
+            if (groups != null && status == null) TextButton(onClick = ::scan) { Text("Scan again", color = C.onRed) }
+            TextButton(onClick = { m.go(Screen.Trash) }) { Text("Trash", color = C.onRed) }
         }
         if (status != null) LinearProgressIndicator(Modifier.fillMaxWidth(), color = C.accent, trackColor = C.raised)
 

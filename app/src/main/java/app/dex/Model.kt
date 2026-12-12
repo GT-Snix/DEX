@@ -30,6 +30,7 @@ sealed interface Screen {
     data object Cleaner : Screen
     data object Trash : Screen
     data object Digix : Screen
+    data object Settings : Screen
 }
 
 enum class SortBy { NAME, DATE, SIZE, TYPE }
@@ -56,6 +57,12 @@ class Model(app: Application) : AndroidViewModel(app) {
     var toast by mutableStateOf<String?>(null)
     /** Bumped whenever files change, so open folders reload. */
     var tick by mutableStateOf(0); private set
+
+    /** The file shown in the Quick Look sheet, and its number in the list it came from (0 = none). */
+    var quickLook by mutableStateOf<Node?>(null)
+    var quickLookNo by mutableStateOf(0)
+    /** Where the Browse tab goes back to. */
+    var lastBrowse: String = Fs.root
 
     /** Last listing per folder: going back shows instantly, then refreshes. */
     val listCache = HashMap<String, List<Node>>()
@@ -174,10 +181,9 @@ class Model(app: Application) : AndroidViewModel(app) {
 
     private fun uri(ctx: Context, path: String) = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", File(path))
 
-    /** Images and text open in DEX's own quick look; everything else goes to the app the user picks. */
-    fun openFile(ctx: Context, n: Node) {
-        if (n.ext in app.dex.ui.imageExt || n.ext in app.dex.ui.textExt) go(Screen.Preview(n.path)) else open(ctx, n.path)
-    }
+    /** Files open in the Quick Look sheet first; from there Open goes to DEX's viewer or another app. */
+    @Suppress("UNUSED_PARAMETER")
+    fun openFile(ctx: Context, n: Node) { quickLookNo = 0; quickLook = n }
 
     fun open(ctx: Context, path: String) {
         if (Fs.restricted(path)) { toast = "Other apps can't open files inside Android/data. Copy it out first."; return }

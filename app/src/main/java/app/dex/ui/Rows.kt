@@ -7,6 +7,9 @@ import android.util.Size
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.unit.sp
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,9 +69,9 @@ val videoExt = setOf("mp4", "mkv", "webm", "mov", "3gp", "avi", "m4v")
 val audioExt = setOf("mp3", "m4a", "aac", "flac", "ogg", "opus", "wav", "amr")
 val textExt = setOf("txt", "md", "log", "json", "xml", "csv", "ini", "conf", "cfg", "yml", "yaml", "kt", "java", "py", "js", "ts", "html", "css", "sh", "c", "h", "cpp", "rs", "go", "toml", "properties", "srt")
 
-private data class Kind(val icon: ImageVector, val tint: Color)
+data class Kind(val icon: ImageVector, val tint: Color)
 
-private fun kindOf(n: Node): Kind = when {
+fun kindOf(n: Node): Kind = when {
     n.isDir -> Kind(Icons.Rounded.Folder, C.accent)
     n.ext in imageExt -> Kind(Icons.Rounded.Image, Color(0xFF7FB6E8))
     n.ext in videoExt -> Kind(Icons.Rounded.Movie, Color(0xFFD08AE0))
@@ -92,13 +95,24 @@ private val missing = HashSet<String>()
 @OptIn(ExperimentalCoroutinesApi::class)
 private val thumbIo = Dispatchers.IO.limitedParallelism(3)
 
-private fun wantsThumb(n: Node) = !n.isDir && !Fs.restricted(n.path) && (n.ext in imageExt || n.ext in videoExt || n.ext == "apk")
+private fun wantsThumb(n: Node) = !n.isDir && !Fs.restricted(n.path) && (n.ext in imageExt || n.ext in videoExt || n.ext == "apk" || n.ext == "pdf")
 
 private fun makeThumb(n: Node): Bitmap? = try {
     val f = File(n.path); val s = Size(192, 192)
     when {
         n.ext in imageExt -> ThumbnailUtils.createImageThumbnail(f, s, null)
         n.ext in videoExt -> ThumbnailUtils.createVideoThumbnail(f, s, null)
+        n.ext == "pdf" -> android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
+            android.graphics.pdf.PdfRenderer(fd).use { r ->
+                r.openPage(0).use { pg ->
+                    val w = 240; val h = (w * pg.height.toFloat() / pg.width).toInt().coerceIn(1, 480)
+                    Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { b ->
+                        b.eraseColor(android.graphics.Color.WHITE)
+                        pg.render(b, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    }
+                }
+            }
+        }
         else -> {
             val pm = Pkgs.manager()
             pm.getPackageArchiveInfo(n.path, 0)?.applicationInfo?.let { ai ->
@@ -123,7 +137,7 @@ fun FileIcon(n: Node, size: Dp, round: Dp = 8.dp) {
     Box(Modifier.size(size).clip(RoundedCornerShape(round)), contentAlignment = Alignment.Center) {
         val b = bmp
         if (b != null) {
-            Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = if (n.ext == "apk") ContentScale.Fit else ContentScale.Crop)
+            Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = if (n.ext == "apk" || n.ext == "pdf") ContentScale.Fit else ContentScale.Crop)
         } else {
             val k = kindOf(n)
             Box(Modifier.fillMaxSize().background(k.tint.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
@@ -133,38 +147,51 @@ fun FileIcon(n: Node, size: Dp, round: Dp = 8.dp) {
     }
 }
 
-/** "12 items" for folders (counted lazily), "3.4 MB" for files. */
+/** "Folder • 12 items • 08 Dec 2026" or "PDF Document • 4.2 MB • 12 Dec 2026". */
 @Composable
 fun subtitle(n: Node): String {
-    if (!n.isDir) return "${fmtSize(n.size)} · ${fmtDate(n.modified)}"
+    if (!n.isDir) return "${typeLabel(n)} • ${fmtSize(n.size)} • ${fmtDate(n.modified)}"
     val count by produceState<Int?>(null, n.path, n.modified) {
         value = withContext(Dispatchers.IO) { try { Fs.count(n.path) } catch (_: Exception) { null } }
     }
-    val c = count ?: return fmtDate(n.modified)
-    return "${if (c == 1) "1 item" else "$c items"} · ${fmtDate(n.modified)}"
+    val c = count ?: return "Folder • ${fmtDate(n.modified)}"
+    return "Folder • ${if (c == 1) "1 item" else "$c items"} • ${fmtDate(n.modified)}"
+}
+
+/** The outlined glyph square used in lists. */
+@Composable
+fun Glyph(n: Node, size: Dp = 44.dp) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(8.dp)).background(C.raised).border(1.dp, C.line, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+        Icon(kindOf(n).icon, null, tint = C.steel, modifier = Modifier.size(size * 0.5f))
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun FileRow(n: Node, selected: Boolean, selecting: Boolean, onClick: () -> Unit, onLong: () -> Unit) {
+fun FileRow(n: Node, index: Int, selected: Boolean, selecting: Boolean, onClick: () -> Unit, onLong: () -> Unit) {
     val locked = Guard.check(n.path).level == Guard.Level.BLOCKED
-    Row(
-        Modifier.fillMaxWidth()
-            .background(if (selected) C.accent.copy(alpha = 0.12f) else Color.Transparent)
-            .combinedClickable(onClick = onClick, onLongClick = onLong)
-            .padding(horizontal = 16.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box {
-            FileIcon(n, 42.dp)
-            if (selected) Icon(Icons.Rounded.CheckCircle, null, tint = C.accent, modifier = Modifier.size(18.dp).align(Alignment.BottomEnd).background(C.bg, RoundedCornerShape(9.dp)))
+    Column {
+        Row(
+            Modifier.fillMaxWidth()
+                .background(if (selected) C.accent.copy(alpha = 0.22f) else Color.Transparent)
+                .combinedClickable(onClick = onClick, onLongClick = onLong)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box {
+                Glyph(n)
+                if (selected) Icon(Icons.Rounded.CheckCircle, null, tint = C.ink, modifier = Modifier.size(18.dp).align(Alignment.BottomEnd).background(C.accent, RoundedCornerShape(9.dp)))
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(n.name, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, color = if (n.hidden) C.dim else C.text)
+                Text(subtitle(n), fontSize = 12.sp, color = C.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.width(8.dp))
+            if (locked && !selecting) Icon(Icons.Rounded.Lock, "Protected", tint = C.faint, modifier = Modifier.size(14.dp).padding(end = 2.dp))
+            if (index > 0) Text("No. %03d".format(index), fontFamily = Mono, fontSize = 11.sp, color = C.faint)
         }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(n.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, color = if (n.hidden) C.dim else C.text)
-            Text(subtitle(n), style = MaterialTheme.typography.bodySmall, color = C.dim, maxLines = 1)
-        }
-        if (locked && !selecting) Icon(Icons.Rounded.Lock, "Protected", tint = C.faint, modifier = Modifier.size(16.dp))
+        HorizontalDivider(color = C.line, modifier = Modifier.padding(start = 16.dp))
     }
 }
 
