@@ -51,15 +51,18 @@ fun DexTheme(content: @Composable () -> Unit) {
             bodyMedium = TextStyle(fontSize = 14.sp),
             labelMedium = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.4.sp),
         ),
-        content = content,
-    )
+    ) {
+        // Every Text and Icon defaults to the light text colour unless it sets its own.
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides C.text, content = content)
+    }
 }
 
+/** Decimal units (1 GB = 1000 MB), the same way Android's own Settings counts storage. */
 fun fmtSize(b: Long): String {
-    if (b < 1024) return "$b B"
+    if (b < 1000) return "$b B"
     val u = arrayOf("KB", "MB", "GB", "TB")
-    var v = b / 1024.0; var i = 0
-    while (v >= 1024 && i < u.lastIndex) { v /= 1024; i++ }
+    var v = b / 1000.0; var i = 0
+    while (v >= 1000 && i < u.lastIndex) { v /= 1000; i++ }
     return if (v >= 100) "%.0f %s".format(v, u[i]) else "%.1f %s".format(v, u[i])
 }
 

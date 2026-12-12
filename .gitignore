@@ -8,3 +8,4 @@ local.properties
 *.keystore
 *.jks
 .DS_Store
+tools/removed-bloat.txt
