@@ -7,7 +7,7 @@ import app.dex.fs.Fs
 import app.dex.fs.Local
 import app.dex.safety.Guard
 import app.dex.safety.Pkgs
-import app.dex.shell.Shell
+import app.dex.digix.Digix
 import java.io.File
 
 /**
@@ -37,7 +37,7 @@ object Cleaner {
         val out = mutableListOf<Group>()
         fun add(k: Kind, explain: String, items: List<Item>) { if (items.isNotEmpty()) out += Group(k, explain, items.sortedByDescending { it.bytes }) }
 
-        if (Shell.ready) {
+        if (Digix.ready) {
             progress("Reading app cache sizes from Android")
             add(Kind.APP_CACHES, "Caches inside each app's private storage, as last measured by Android. Apps rebuild them when needed. DEX asks Android to trim them, the same way Settings does.", systemCaches())
             progress("Looking inside Android/data")
@@ -58,10 +58,10 @@ object Cleaner {
         return out
     }
 
-    // --- system caches (needs Shizuku) ---
+    // --- system caches (needs Digix) ---
 
     private fun systemCaches(): List<Item> {
-        val text = Shell.diskStats() ?: return emptyList()
+        val text = Digix.diskStats() ?: return emptyList()
         fun arr(key: String) = Regex("$key: \\[(.*?)]").find(text)?.groupValues?.get(1)
         val names = arr("Package Names")?.split(',')?.map { it.trim().trim('"') } ?: return emptyList()
         val caches = arr("Cache Sizes")?.split(',')?.map { it.trim().toLongOrNull() ?: 0 } ?: return emptyList()
@@ -164,7 +164,7 @@ object Cleaner {
         val failed = mutableListOf<String>()
         for (it in items) {
             progress(it.label)
-            if (it.path == SYSTEM_TRIM) { if (!Shell.trimCaches()) failed += "App caches"; continue }
+            if (it.path == SYSTEM_TRIM) { if (!Digix.trimCaches()) failed += "App caches"; continue }
             // The guard runs again here: a finding can never override it.
             if (Guard.check(it.path).level == Guard.Level.BLOCKED) { failed += "${it.label} (protected)"; continue }
             val ok = try { Fs.deleteTree(it.path) } catch (_: Exception) { false }

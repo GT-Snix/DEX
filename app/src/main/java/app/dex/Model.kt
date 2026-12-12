@@ -13,7 +13,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.dex.fs.Fs
-import app.dex.fs.NeedsShizuku
+import app.dex.fs.NeedsDigix
 import app.dex.fs.Node
 import app.dex.safety.Guard
 import app.dex.safety.Trash
@@ -29,6 +29,7 @@ sealed interface Screen {
     data class Preview(val path: String) : Screen
     data object Cleaner : Screen
     data object Trash : Screen
+    data object Digix : Screen
 }
 
 enum class SortBy { NAME, DATE, SIZE, TYPE }
@@ -95,7 +96,7 @@ class Model(app: Application) : AndroidViewModel(app) {
         busy = label
         viewModelScope.launch {
             val msg = try { withContext(Dispatchers.IO) { block() } }
-                catch (_: NeedsShizuku) { "That needs Shizuku. Connect it from the home screen." }
+                catch (_: NeedsDigix) { "That needs Digix. Start it from the home screen." }
                 catch (e: Exception) { "Failed: ${e.message}" }
             busy = null
             changed()

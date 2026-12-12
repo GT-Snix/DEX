@@ -43,8 +43,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.dex.Model
+import app.dex.Screen
 import app.dex.clean.Cleaner
-import app.dex.shell.Shell
+import app.dex.digix.Digix
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -81,7 +82,7 @@ fun CleanerScreen(m: Model) {
         if (status != null) LinearProgressIndicator(Modifier.fillMaxWidth(), color = C.accent, trackColor = C.raised)
 
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
-            if (!Shell.ready) item { ShizukuCard() }
+            if (!Digix.ready) item { DigixCard { m.go(Screen.Digix) } }
             if (groups == null && status == null) item {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Find space you can take back", style = MaterialTheme.typography.titleMedium)

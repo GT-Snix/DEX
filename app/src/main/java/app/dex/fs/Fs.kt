@@ -2,7 +2,7 @@ package app.dex.fs
 
 import android.os.Environment
 import android.os.StatFs
-import app.dex.shell.Shell
+import app.dex.digix.Digix
 import java.io.File
 
 /** One file or folder as DEX shows it. Sizes are bytes, times are epoch millis. */
@@ -18,7 +18,7 @@ data class Node(
     val parent get() = path.substringBeforeLast('/')
 }
 
-/** What a backend can do. Local uses the app's own access, Shell runs as the adb shell user through Shizuku. */
+/** What a backend can do. Local uses the app's own access; Digix runs as the adb shell user. */
 interface Backend {
     fun list(path: String): List<Node>
     fun count(path: String): Int
@@ -30,8 +30,8 @@ interface Backend {
     fun copy(from: String, to: String): Boolean
 }
 
-/** Thrown when a path sits in Android/data or Android/obb and Shizuku is not connected. */
-class NeedsShizuku : Exception("This folder needs Shizuku")
+/** Thrown when a path sits in Android/data or Android/obb and Digix is not running. */
+class NeedsDigix : Exception("This folder needs Digix")
 
 object Fs {
     val root: String = Environment.getExternalStorageDirectory().absolutePath
@@ -43,10 +43,10 @@ object Fs {
         return p == d || p.startsWith("$d/") || p == o || p.startsWith("$o/")
     }
 
-    fun canRead(p: String) = !restricted(p) || Shell.ready
+    fun canRead(p: String) = !restricted(p) || Digix.ready
 
     private fun pick(vararg paths: String): Backend =
-        if (paths.any(::restricted)) Shell.backend() ?: throw NeedsShizuku() else Local
+        if (paths.any(::restricted)) Digix.backend() ?: throw NeedsDigix() else Local
 
     fun list(path: String) = pick(path).list(path)
     fun count(path: String) = pick(path).count(path)

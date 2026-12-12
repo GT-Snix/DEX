@@ -69,10 +69,10 @@ import app.dex.Model
 import app.dex.Screen
 import app.dex.SortBy
 import app.dex.fs.Fs
-import app.dex.fs.NeedsShizuku
+import app.dex.fs.NeedsDigix
 import app.dex.fs.Node
 import app.dex.safety.Guard
-import app.dex.shell.Shell
+import app.dex.digix.Digix
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -106,7 +106,7 @@ fun Browser(m: Model, path: String, showBack: Boolean) {
     val sel = remember(path) { mutableStateListOf<String>() }
     var dialog by remember { mutableStateOf<Dialog?>(null) }
     var menu by remember { mutableStateOf(false) }
-    val shellState = Shell.state.value
+    val shellState = Digix.state.value
 
     LaunchedEffect(path, m.tick, shellState) {
         try {
@@ -116,7 +116,7 @@ fun Browser(m: Model, path: String, showBack: Boolean) {
             }
             nodes = l; m.listCache[path] = l; error = null
             sel.retainAll(l.map { it.path }.toSet())
-        } catch (_: NeedsShizuku) { error = "shizuku"; nodes = emptyList() }
+        } catch (_: NeedsDigix) { error = "digix"; nodes = emptyList() }
         catch (e: Exception) { error = e.message ?: "Couldn't open this folder"; nodes = emptyList() }
     }
     val shown = remember(nodes, m.showHidden, m.sortBy, m.sortDesc) { nodes?.let(m::arrange) }
@@ -184,11 +184,11 @@ fun Browser(m: Model, path: String, showBack: Boolean) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val list = shown
             when {
-                error == "shizuku" -> Column(Modifier.padding(top = 24.dp)) {
+                error == "digix" -> Column(Modifier.padding(top = 24.dp)) {
                     Text("Android keeps this folder from normal apps.", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 20.dp))
-                    Text("Every file manager hits this since Android 11. With Shizuku, DEX reads it as the shell user, the same way adb does.",
+                    Text("Every file manager hits this since Android 11. With Digix running, DEX reads it as the shell user, the same way adb does.",
                         color = C.dim, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-                    ShizukuCard()
+                    DigixCard { m.go(Screen.Digix) }
                 }
                 error != null -> Hint(error!!)
                 list == null -> Hint("Loading…")

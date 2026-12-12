@@ -45,7 +45,7 @@ import androidx.lifecycle.lifecycleScope
 import app.dex.fs.Fs
 import app.dex.safety.Pkgs
 import app.dex.safety.Trash
-import app.dex.shell.Shell
+import app.dex.digix.Digix
 import app.dex.ui.Browser
 import app.dex.ui.C
 import app.dex.ui.CleanerScreen
@@ -54,6 +54,9 @@ import app.dex.ui.Home
 import app.dex.ui.Preview
 import app.dex.ui.SearchScreen
 import app.dex.ui.TrashScreen
+import app.dex.ui.DigixScreen
+import app.dex.ui.startDigix
+import app.dex.digix.Wireless
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -61,12 +64,12 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private val m: Model by viewModels()
     private var granted by mutableStateOf(false)
+    private var lastAuto = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Pkgs.init(this)
-        Shell.init(this)
         if (savedInstanceState == null) handle(intent)
         setContent { DexTheme { if (granted) App(m) else AskAccess() } }
     }
@@ -74,9 +77,14 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         granted = Environment.isExternalStorageManager()
-        Shell.refresh()
+        Digix.hello(this)
         m.changed()
         if (granted) lifecycleScope.launch(Dispatchers.IO) { Pkgs.refresh(); Trash.purgeOld() }
+        // If DEX is paired and Wireless debugging happens to be on, bring Digix up without asking.
+        if (granted && !Digix.ready && Wireless.paired(this) && System.currentTimeMillis() - lastAuto > 60_000) {
+            lastAuto = System.currentTimeMillis()
+            lifecycleScope.launch { startDigix(this@MainActivity); if (!Digix.ready) Digix.problem.value = null }
+        }
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }
@@ -101,7 +109,7 @@ class MainActivity : ComponentActivity() {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(28.dp), verticalArrangement = Arrangement.Center) {
             Text("DEX", style = MaterialTheme.typography.headlineLarge, color = C.accent)
             Text("A file manager needs to see your files.", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp))
-            Text("Android calls this \"All files access\". DEX uses it to list, copy, move and clean files on this phone. DEX has no internet permission, so nothing it reads can leave the phone.",
+            Text("Android calls this \"All files access\". DEX uses it to list, copy, move and clean files on this phone. DEX only ever connects to this phone itself (for Digix), so nothing it reads can leave the phone.",
                 color = C.dim, modifier = Modifier.padding(top = 8.dp, bottom = 24.dp))
             Button(onClick = {
                 startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
@@ -139,6 +147,7 @@ fun App(m: Model) {
                             is Screen.Preview -> Preview(m, s.path)
                             Screen.Cleaner -> CleanerScreen(m)
                             Screen.Trash -> TrashScreen(m)
+                            Screen.Digix -> DigixScreen(m)
                         }
                     }
                 }

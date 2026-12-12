@@ -1,6 +1,6 @@
 package app.dex.shell;
 
-// Runs inside the Shizuku (shell user) process. Paths are absolute.
+// Runs inside the Digix server process (shell user, uid 2000). Paths are absolute.
 interface IFileService {
     void destroy() = 16777114;
     void exit() = 1;
@@ -14,4 +14,5 @@ interface IFileService {
     String diskStats() = 9;
     boolean trimCaches() = 10;
     int count(String path) = 11;
+    int version() = 12;
 }

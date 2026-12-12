@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.SdStorage
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,7 +59,7 @@ import app.dex.Model
 import app.dex.Screen
 import app.dex.fs.Fs
 import app.dex.fs.Node
-import app.dex.shell.Shell
+import app.dex.digix.Digix
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -119,7 +120,7 @@ fun Home(m: Model, wide: Boolean) {
             }
         }
         item { StorageCard(space) { m.browse(Fs.root) } }
-        item { ShizukuCard() }
+        item { DigixCard { m.go(Screen.Digix) } }
         item { Section("Places") }
         items(places(ctx)) { p -> PlaceRow(p.icon, p.label, null) { m.browse(p.path) } }
         if (m.pins.isNotEmpty()) {
@@ -129,6 +130,7 @@ fun Home(m: Model, wide: Boolean) {
         item { Section("Tools") }
         item { PlaceRow(Icons.Rounded.CleaningServices, "Cleaner", "Leftovers, caches and junk") { m.go(Screen.Cleaner) } }
         item { PlaceRow(Icons.Rounded.Delete, "Trash", "Deleted items stay 30 days") { m.go(Screen.Trash) } }
+        item { PlaceRow(Icons.Rounded.Shield, "Digix", if (Digix.state.value == Digix.State.READY) "Running · full access" else "Not running") { m.go(Screen.Digix) } }
         if (recent.isNotEmpty() && !wide) {
             item { Section("Recent") }
             item {
@@ -175,36 +177,5 @@ private fun StorageCard(s: Fs.Space, onClick: () -> Unit) {
         }
         Spacer(Modifier.height(6.dp))
         Text("${fmtSize(s.free)} free", style = MaterialTheme.typography.bodySmall, color = C.dim)
-    }
-}
-
-@Composable
-fun ShizukuCard() {
-    val ctx = LocalContext.current
-    val st = Shell.state.value
-    if (st == Shell.State.READY) return
-    val (title, body, action) = when (st) {
-        Shell.State.NOT_INSTALLED -> Triple("Install Shizuku for full access",
-            "Android hides Android/data and Android/obb from every file manager. Shizuku lets DEX read and clean them, and trim app caches.", "Get Shizuku")
-        Shell.State.NOT_RUNNING -> Triple("Shizuku is not running",
-            "Open Shizuku and start it with Wireless debugging, or from a computer with adb. It stops when the phone restarts.", "Open Shizuku")
-        Shell.State.NO_PERMISSION -> Triple("Allow DEX in Shizuku", "DEX needs your OK once to use Shizuku.", "Allow")
-        else -> Triple("Connecting to Shizuku", "One moment.", null)
-    }
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.panel).padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 4.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        Text(body, style = MaterialTheme.typography.bodySmall, color = C.dim, modifier = Modifier.padding(top = 4.dp, end = 8.dp).widthIn(max = 560.dp))
-        if (action != null) TextButton(onClick = {
-            when (st) {
-                Shell.State.NOT_INSTALLED -> try {
-                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${Shell.SHIZUKU_PKG}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                } catch (_: Exception) {
-                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/download/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }
-                Shell.State.NOT_RUNNING -> ctx.packageManager.getLaunchIntentForPackage(Shell.SHIZUKU_PKG)?.let { ctx.startActivity(it) }
-                else -> Shell.requestPermission()
-            }
-        }, modifier = Modifier.align(Alignment.End)) { Text(action) }
-        else Spacer(Modifier.height(10.dp))
     }
 }
