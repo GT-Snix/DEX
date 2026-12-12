@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Single-colour version for Android's themed icons: folder outline and the D. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="1024" android:viewportHeight="1024">
+    <path android:strokeColor="#FF000000" android:strokeWidth="18" android:strokeLineJoin="round"
+        android:pathData="M300,416 L300,352 Q300,324 328,324 L458,324 Q476,324 488,338 L524,382 L690,382 Q722,382 722,414 M332,416 L694,416 Q742,416 742,464 L742,662 Q742,710 694,710 L332,710 Q284,710 284,662 L284,464 Q284,416 332,416 Z" />
+    <path android:fillColor="#FF000000" android:fillType="evenOdd"
+        android:pathData="M428,462 L510,462 C584,462 626,506 626,564 C626,622 584,664 510,664 L428,664 Z M490,522 L512,522 C540,522 557,540 557,563 C557,588 540,604 512,604 L490,604 Z" />
+</vector>

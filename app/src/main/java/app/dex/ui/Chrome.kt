@@ -40,11 +40,15 @@ import app.dex.fs.Node
 
 /** The red header bar. Titles are set in monospace capitals, like a catalogue label. */
 @Composable
-fun TopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
+fun TopBar(title: String, onBack: (() -> Unit)? = null, logo: Boolean = false, actions: @Composable RowScope.() -> Unit = {}) {
     CompositionLocalProvider(LocalContentColor provides C.onRed) {
         Row(Modifier.fillMaxWidth().background(C.red).height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
             else Spacer(Modifier.width(12.dp))
+            if (logo) {
+                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(app.dex.R.drawable.logo), null, Modifier.height(28.dp))
+                Spacer(Modifier.width(10.dp))
+            }
             Text(title.uppercase(), fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 17.sp, letterSpacing = 1.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             actions()

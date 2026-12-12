@@ -26,7 +26,7 @@ object C {
     val accent = Color(0xFFE6AE3A)   // amber buttons and selection
     val onAccent = Color(0xFF2A1F08)
     val steel = Color(0xFF3A352C)    // icon ink
-    val red = Color(0xFFBC3A2E)      // header bar
+    val red = Color(0xFFB8322A)      // header bar, same red as the logo
     val onRed = Color(0xFFFFF6EC)
     val ink = Color(0xFF1C1C1A)      // storage card, status bar
     val onInk = Color(0xFFF2EADB)

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The DEX logo cropped tight, for use inside the app. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="34dp" android:height="29dp"
+    android:viewportWidth="480" android:viewportHeight="410">
+    <group android:translateX="-273" android:translateY="-312">
+    <path android:fillColor="#FFE0A830" android:strokeColor="#FF222222" android:strokeWidth="16" android:strokeLineJoin="round"
+        android:pathData="M300,440 L300,352 Q300,324 328,324 L458,324 Q476,324 488,338 L524,382 L690,382 Q722,382 722,414 L722,440 Z" />
+    <path android:fillColor="#FFF0E8D8" android:strokeColor="#FF222222" android:strokeWidth="16" android:strokeLineJoin="round"
+        android:pathData="M332,416 L694,416 Q742,416 742,464 L742,662 Q742,710 694,710 L332,710 Q284,710 284,662 L284,464 Q284,416 332,416 Z" />
+    <path android:fillColor="#FF2E86AD" android:strokeColor="#FF222222" android:strokeWidth="14" android:strokeLineJoin="round" android:fillType="evenOdd"
+        android:pathData="M428,462 L510,462 C584,462 626,506 626,564 C626,622 584,664 510,664 L428,664 Z M490,522 L512,522 C540,522 557,540 557,563 C557,588 540,604 512,604 L490,604 Z" />
+    <path android:fillColor="#FFA8E0F5"
+        android:pathData="M445,505 C440,495 452,484 466,484 C478,484 482,494 474,502 C466,510 450,514 445,505 Z" />
+    </group>
+</vector>

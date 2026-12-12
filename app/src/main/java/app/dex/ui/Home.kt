@@ -160,7 +160,7 @@ fun Home(m: Model, wide: Boolean) {
     val recent by produceState(emptyList<Node>(), tick) { value = withContext(Dispatchers.IO) { recents(ctx) } }
 
     Column(Modifier.fillMaxSize()) {
-        TopBar("DEX") {
+        TopBar("DEX", logo = true) {
             IconButton(onClick = { m.go(Screen.Search(Fs.root)) }) { Icon(Icons.Rounded.Search, "Search") }
             IconButton(onClick = { m.go(Screen.Settings) }) { Icon(Icons.Rounded.Settings, "Settings") }
         }
