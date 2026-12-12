@@ -9,3 +9,7 @@ local.properties
 *.jks
 .DS_Store
 tools/removed-bloat.txt
+
+# Signing keys never go in the repo
+*.jks
+*.keystore

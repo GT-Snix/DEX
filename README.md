@@ -4,11 +4,17 @@
 
 <h1 align="center">DEX</h1>
 
-<p align="center">Directory Exploration eXperience. A file manager for Android.</p>
+<p align="center">Directory Exploration eXperience. A file manager for Android, made by a Pokédex kid who grew up.</p>
 
 <p align="center"><a href="https://github.com/GT-Snix/dex/releases/latest">Download the latest APK</a></p>
 
 ---
+
+<p align="center">
+  <img src="docs/pixel/device.svg" width="48" alt=""> <img src="docs/pixel/folder.svg" width="48" alt=""> <img src="docs/pixel/search.svg" width="48" alt=""> <img src="docs/pixel/lock.svg" width="48" alt=""> <img src="docs/pixel/broom.svg" width="48" alt=""> <img src="docs/pixel/trash.svg" width="48" alt=""> <img src="docs/pixel/key.svg" width="48" alt="">
+</p>
+
+When I was a kid, the best thing about the Pokémon games wasn't the battles. It was the Pokédex: a red device that knew every creature you'd met, gave each one a number, and told you exactly what it was. I wanted my phone's files to feel like that. So DEX is a red-topped little machine where every file gets an entry number, a type and a one-line description, and nothing is a mystery.
 
 I got tired of phone file managers that are either toys or ad farms, and of the Mac and Windows ones being the only file managers that feel right. DEX takes what works on the desktop, like a real path bar, folders first, cut/copy/paste, a trash, and an info window that tells you which app a file belongs to, and fits it to a phone instead of copying either one.
 
@@ -20,11 +26,26 @@ Download `DEX-<version>.apk` from [Releases](https://github.com/GT-Snix/dex/rele
 
 It needs Android 11 or newer. I use it daily on a Poco running HyperOS 3 (Android 16). That's the only phone it has been tested on so far.
 
-## What it does
+## Entries
+
+Every part of DEX, logged the way the Pokédex would log it.
+
+### No. 001 Home
+
+<img src="docs/pixel/device.svg" width="48" height="48" alt="" align="left">**Type:** Overview<br>**Habitat:** The first screen you see
+
+<br clear="left">
+
 
 The home screen shows how your storage is used, split into images, video, documents, audio, apps and everything else. Below that are your places as tiles (Phone, Downloads, Camera, Pictures, Documents, Movies, Music, any SD card, and folders you pin), and your recent files. At the bottom you switch between Home, Browse and Clean.
 
-Browsing works like this:
+### No. 002 Browse
+
+<img src="docs/pixel/folder.svg" width="48" height="48" alt="" align="left">**Type:** Explorer<br>**Habitat:** Every folder on the phone
+
+<br clear="left">
+
+Every file in a folder gets its own number, just like the old entries. Browsing works like this:
 
 - The path under the header is a row of buttons. Tap any part to jump there, or long-press to type a path.
 - Chips filter the folder by type: PDF, sheets, images, video, audio, text, documents, archives, APKs. Only types that are actually in the folder show up.
@@ -35,9 +56,20 @@ Browsing works like this:
 - Search by name inside any folder.
 - In landscape or on a tablet, the home screen stays on the left as a sidebar.
 
+### No. 003 Trash
+
+<img src="docs/pixel/trash.svg" width="48" height="48" alt="" align="left">**Type:** Rescue<br>**Habitat:** `/sdcard/.dex-trash`
+
+<br clear="left">
+
 Deleting from the browser moves things to DEX's own trash, `/sdcard/.dex-trash`. You can restore them for 30 days. After that they're removed.
 
-## What it won't let you delete
+### No. 004 Guard
+
+<img src="docs/pixel/lock.svg" width="48" height="48" alt="" align="left">**Type:** Protector<br>**Habitat:** Anywhere a delete would hurt
+
+<br clear="left">
+
 
 Some deletes break your phone or your apps, so DEX refuses them, whatever you tap:
 
@@ -48,7 +80,12 @@ Some deletes break your phone or your apps, so DEX refuses them, whatever you ta
 
 Some things only need a second confirmation: your camera folder, screenshots, WhatsApp media, Documents, and anything inside an installed app's folder other than its cache. Protected items show a small lock.
 
-## Cleaner
+### No. 005 Cleaner
+
+<img src="docs/pixel/broom.svg" width="48" height="48" alt="" align="left">**Type:** Sweeper<br>**Habitat:** Caches and the leftovers of uninstalled apps
+
+<br clear="left">
+
 
 The cleaner looks for:
 
@@ -60,7 +97,12 @@ The cleaner looks for:
 
 Every item says why it was flagged, and only the safe ones are picked by default. Cleaning skips the trash. The "freed" number is measured from free space before and after, not estimated.
 
-## Digix
+### No. 006 Digix
+
+<img src="docs/pixel/key.svg" width="48" height="48" alt="" align="left">**Type:** Key<br>**Habitat:** `Android/data` and `Android/obb`, which Android hides
+
+<br clear="left">
+
 
 Digix is DEX's built-in helper for the folders Android hides. It works like [Shizuku](https://github.com/RikkaApps/Shizuku), whose source I read to build it, but it lives inside DEX, so there's nothing else to install.
 
@@ -84,16 +126,31 @@ adb shell sh /sdcard/Android/data/app.dex/files/digix.sh
 
 Other apps can't change that script, because `Android/data/app.dex` is private to DEX.
 
-## Privacy
+### No. 007 Privacy
+
+<img src="docs/pixel/search.svg" width="48" height="48" alt="" align="left">**Type:** Homebody<br>**Habitat:** This phone, and nowhere else
+
+<br clear="left">
+
 
 DEX never talks to the internet. It does hold Android's INTERNET permission, but only because Android requires it even to reach adb on 127.0.0.1, the phone itself. The only connection DEX ever opens is that one, to start Digix. Ports found over the network are only used if this phone announced them.
+
+## Signing
+
+Releases are signed with DEX's own release key. If you want to check that an APK really came from this repo, its signing certificate's SHA-256 is:
+
+```
+22cb853921b1f149dc8585e542076d450183d0e1860128b9bd8e3d8197bc53b2
+```
+
+You can check it with `apksigner verify --print-certs DEX-<version>.apk`. If you built DEX yourself, it's signed with your own debug key instead, and Android won't let one replace the other without uninstalling first.
 
 ## Building
 
 You need JDK 21 and the Android SDK (platform 37.1, build tools 36).
 
 ```
-./build.sh           # builds DEX.apk
+./build.sh           # builds DEX.apk (signed with your debug key)
 ./build.sh install   # builds and installs over USB
 ```
 
@@ -103,13 +160,14 @@ On Xiaomi phones, turn on "Install via USB" in Developer options before installi
 
 ## Credits
 
+- The Pokédex from the Pokémon games, the reason DEX looks the way it does: the red header, the numbered entries, the feeling of a device that knows everything in your pocket. DEX is a fan's tribute, not an official product. It isn't affiliated with or endorsed by Nintendo, Game Freak, Creatures or The Pokémon Company, and Pokémon and Pokédex are their trademarks. No art, names or other assets from the games are used: the logo and the pixel sprites here are original.
+
 - [libadb-android](https://github.com/MuntashirAkon/libadb-android) for the adb client and Wireless debugging pairing (used under Apache-2.0).
 - [AndroidHiddenApiBypass](https://github.com/LSPosed/AndroidHiddenApiBypass). Pairing reads TLS keying material from Android's built-in Conscrypt, which Android marks as hidden, so DEX unlocks that one package only.
 - [Shizuku](https://github.com/RikkaApps/Shizuku), for showing how a shell-user server can hand a binder to an app.
 
 ## Limits
 
-- Release APKs are signed with my local debug key. Installing a future release over this one works only if I keep using that key. If Android ever refuses an update, uninstall and reinstall.
 - Files inside `Android/data` can be browsed, copied out and deleted, but not opened directly in other apps. Copy them out first.
 - Per-app cache clearing hangs on HyperOS, so DEX trims all app caches at once through Android instead. Per-app cache sizes come from Android's last storage measurement, so they can be a few hours old.
 - Digix stops when the phone restarts, and needs one more start after DEX updates.

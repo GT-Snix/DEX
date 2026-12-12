@@ -17,13 +17,25 @@ android {
         versionName = "0.3.0"
     }
 
+    // Releases are signed with DEX's own key. build.sh passes its location and password in
+    // from the Mac's Keychain; nothing secret lives in this repo. Without them, the build
+    // falls back to the local debug key so anyone can still build and try DEX.
+    val releaseKey = System.getenv("DEX_KEYSTORE")?.let(::file)?.takeIf { it.exists() }
+    signingConfigs {
+        if (releaseKey != null) create("dexRelease") {
+            storeFile = releaseKey
+            storePassword = System.getenv("DEX_KEYSTORE_PASSWORD")
+            keyAlias = "dex"
+            keyPassword = System.getenv("DEX_KEYSTORE_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signed with the local debug key so the APK installs straight away.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("dexRelease") ?: signingConfigs.getByName("debug")
         }
     }
     buildFeatures {
