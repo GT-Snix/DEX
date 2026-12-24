@@ -31,6 +31,11 @@ sealed interface Screen {
     data object Trash : Screen
     data object Digix : Screen
     data object Settings : Screen
+    data object Control : Screen
+    data class Apps(val view: String) : Screen
+    data class AppInfo(val pkg: String) : Screen
+    data object Reports : Screen
+    data class ReportText(val name: String) : Screen
 }
 
 enum class SortBy { NAME, DATE, SIZE, TYPE }
@@ -98,7 +103,7 @@ class Model(app: Application) : AndroidViewModel(app) {
 
     fun changed() { tick++ }
 
-    private fun work(label: String, block: suspend () -> String?) {
+    fun work(label: String, block: suspend () -> String?) {
         if (busy != null) { toast = "Wait for \"$busy\" to finish"; return }
         busy = label
         viewModelScope.launch {

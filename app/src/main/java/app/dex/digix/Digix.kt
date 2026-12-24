@@ -9,6 +9,8 @@ import android.os.Bundle
 import android.os.IBinder
 import androidx.compose.runtime.mutableStateOf
 import app.dex.BuildConfig
+import app.dex.control.AppGuard
+import app.dex.control.Report
 import app.dex.fs.Backend
 import app.dex.fs.Node
 import app.dex.shell.IFileService
@@ -73,6 +75,11 @@ object Digix {
 
     fun backend(): Backend? = svc?.let(::DigixBackend)
     fun diskStats(): String? = try { svc?.diskStats() } catch (_: Exception) { null }
+    fun report(r: Report): String? = try { svc?.report(r.name)?.ifBlank { null } } catch (_: Exception) { null }
+    /** Null when it worked, otherwise the reason it didn't. */
+    fun appAction(a: AppGuard.Action, pkg: String): String? = try {
+        (svc ?: return "That needs Digix").appAction(a.name, pkg).ifEmpty { null }
+    } catch (e: Exception) { e.message ?: "Digix stopped" }
     fun trimCaches(): Boolean = try { svc?.trimCaches() == true } catch (_: Exception) { false }
 }
 

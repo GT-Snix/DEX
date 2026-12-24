@@ -4,6 +4,8 @@ import android.os.Binder
 import android.os.IBinder
 import android.os.Parcel
 import app.dex.BuildConfig
+import app.dex.control.AppGuard
+import app.dex.control.Report
 import app.dex.fs.Local
 import java.io.File
 import kotlin.system.exitProcess
@@ -48,6 +50,32 @@ class FileService : IFileService.Stub() {
 
     /** Android's own cache trim: asks the system to free app caches until a huge target is reached, i.e. all of them. */
     override fun trimCaches(): Boolean = run("pm", "trim-caches", "9999G").first == 0
+
+    /** One of the read-only reports in [Report]. The name picks a fixed command; no text from the caller is ever run. */
+    override fun report(name: String): String {
+        val r = Report.entries.firstOrNull { it.name == name } ?: return ""
+        val out = r.shell.joinToString("\n") { cmd ->
+            val text = run(*cmd.toTypedArray()).second
+            r.keep?.let { k -> text.lineSequence().filter { k.containsMatchIn(it) }.joinToString("\n") } ?: text
+        }
+        // A binder reply has to stay under about 1 MB.
+        return if (out.length <= MAX_REPORT) out else out.take(MAX_REPORT) + "\n[cut here: the full report is ${out.length} characters]"
+    }
+
+    /** Returns "" when it worked, otherwise what Android said. [AppGuard] is checked here as well as in the UI. */
+    override fun appAction(action: String, pkg: String): String {
+        val a = AppGuard.Action.entries.firstOrNull { it.name == action } ?: return "Unknown action"
+        if (!AppGuard.validName(pkg)) return "Not a package name"
+        if (a != AppGuard.Action.GRANT_USAGE) {
+            val system = pkg in run("pm", "list", "packages", "-s", "-u", "--user", "0").second.lines().map { it.removePrefix("package:").trim() }
+            AppGuard.refuse(pkg, system)?.let { return it }
+        } else if (pkg != BuildConfig.APPLICATION_ID) return "Only for DEX itself"
+        val (code, out) = run(*a.command(pkg).toTypedArray())
+        val bad = code != 0 || out.contains("Failure") || out.contains("Exception") || out.contains("Error")
+        return if (bad) out.trim().lines().firstOrNull()?.take(200)?.ifEmpty { null } ?: "Android refused (code $code)" else ""
+    }
+
+    private companion object { const val MAX_REPORT = 240_000 }
 
     private fun run(vararg cmd: String): Pair<Int, String> = try {
         val p = ProcessBuilder(*cmd).redirectErrorStream(true).start()

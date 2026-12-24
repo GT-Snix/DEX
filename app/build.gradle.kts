@@ -13,8 +13,8 @@ android {
         applicationId = "app.dex"
         minSdk = 30
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
     }
 
     // Releases are signed with DEX's own key. build.sh passes its location and password in

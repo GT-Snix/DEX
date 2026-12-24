@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,7 +62,7 @@ fun TopBar(title: String, onBack: (() -> Unit)? = null, logo: Boolean = false, a
 fun Label(t: String, modifier: Modifier = Modifier) =
     Text(t.uppercase(), fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 1.sp, color = C.text, modifier = modifier)
 
-enum class Tab(val label: String, val icon: ImageVector) { HOME("Home", Icons.Rounded.Home), BROWSE("Browse", Icons.Rounded.Folder), CLEAN("Clean", Icons.Rounded.CleaningServices) }
+enum class Tab(val label: String, val icon: ImageVector) { HOME("Home", Icons.Rounded.Home), BROWSE("Browse", Icons.Rounded.Folder), CLEAN("Clean", Icons.Rounded.CleaningServices), CONTROL("Control", Icons.Rounded.MonitorHeart) }
 
 @Composable
 fun BottomNav(current: Tab?, onTab: (Tab) -> Unit) {

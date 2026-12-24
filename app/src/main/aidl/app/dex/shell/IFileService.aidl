@@ -15,4 +15,6 @@ interface IFileService {
     boolean trimCaches() = 10;
     int count(String path) = 11;
     int version() = 12;
+    String report(String name) = 13;
+    String appAction(String action, String pkg) = 14;
 }

@@ -37,7 +37,7 @@ Every part of DEX, logged the way the Pokédex would log it.
 <br clear="left">
 
 
-The home screen shows how your storage is used, split into images, video, documents, audio, apps and everything else. Below that are your places as tiles (Phone, Downloads, Camera, Pictures, Documents, Movies, Music, any SD card, and folders you pin), and your recent files. At the bottom you switch between Home, Browse and Clean.
+The home screen shows how your storage is used, split into images, video, documents, audio, apps and everything else. Below that are your places as tiles (Phone, Downloads, Camera, Pictures, Documents, Movies, Music, any SD card, and folders you pin), and your recent files. At the bottom you switch between Home, Browse, Clean and Control.
 
 ### No. 002 Browse
 
@@ -106,7 +106,7 @@ Every item says why it was flagged, and only the safe ones are picked by default
 
 Digix is DEX's built-in helper for the folders Android hides. It works like [Shizuku](https://github.com/RikkaApps/Shizuku), whose source I read to build it, but it lives inside DEX, so there's nothing else to install.
 
-When you start Digix, a small part of DEX's own APK runs with `app_process` as the shell user, the same user `adb shell` runs as. That server hands a binder to DEX through DEX's content provider. It checks that the provider really belongs to `app.dex`, it answers only DEX, and it only does a fixed set of file jobs plus Android's cache trim. It keeps running until the phone restarts.
+When you start Digix, a small part of DEX's own APK runs with `app_process` as the shell user, the same user `adb shell` runs as. That server hands a binder to DEX through DEX's content provider. It checks that the provider really belongs to `app.dex`, it answers only DEX, and it only does a fixed set of jobs: file work, Android's cache trim, the read-only reports in the control room, and stopping, disabling or removing apps that aren't part of the system. It keeps running until the phone restarts.
 
 There are two ways to start it.
 
@@ -134,6 +134,26 @@ Other apps can't change that script, because `Android/data/app.dex` is private t
 
 
 DEX never talks to the internet. It does hold Android's INTERNET permission, but only because Android requires it even to reach adb on 127.0.0.1, the phone itself. The only connection DEX ever opens is that one, to start Digix. Ports found over the network are only used if this phone announced them.
+
+### No. 008 Control room
+
+<img src="docs/pixel/device.svg" width="48" height="48" alt="" align="left">**Type:** Watcher<br>**Habitat:** The Control tab
+
+<br clear="left">
+
+
+Everything I could get the phone to say about itself, in one place:
+
+- Live memory, battery, power draw and CPU core speeds. With Digix, also temperatures and the busiest processes.
+- Every app with its real size, the data it used in the last 30 days, when you last opened it, where it came from and what it's allowed to do.
+- Apps worth checking: ones that hold strong powers (reading the screen, SMS, device admin) or hide from the launcher, and didn't come from a store.
+- Apps you haven't opened in 60 days, and preinstalled extras the phone doesn't need.
+- With Digix, which apps last used the camera, microphone and location, and whether they did it in the background.
+- Boot state, hardware details, and 18 raw reports you can search and save.
+
+You can stop, disable or uninstall apps from here. DEX refuses to touch system apps, except for a short list of known extras, and those can be brought back.
+
+It isn't a virus scanner. It looks at what apps are allowed to do and where they came from, not at their code. Real sizes and last-used dates need Android's usage access, which Digix switches on by itself.
 
 ## Signing
 
@@ -172,5 +192,6 @@ On Xiaomi phones, turn on "Install via USB" in Developer options before installi
 - Per-app cache clearing hangs on HyperOS, so DEX trims all app caches at once through Android instead. Per-app cache sizes come from Android's last storage measurement, so they can be a few hours old.
 - Digix stops when the phone restarts, and needs one more start after DEX updates.
 - The Apps figure on the storage card is Android's own count of app code and data when Digix is running. Without Digix, DEX can only see the size of the installed APK files.
+- The control room is new and has only run on an Android 16 emulator so far. Anything a phone won't tell DEX shows as a dash. Battery health is an estimate.
 - Search walks folders by name and skips `Android/data` and `obb`.
 - Copy and move don't show per-file progress yet, and zip files can't be browsed yet.

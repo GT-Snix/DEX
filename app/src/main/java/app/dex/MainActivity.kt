@@ -56,7 +56,12 @@ import app.dex.safety.Trash
 import app.dex.digix.Digix
 import app.dex.ui.Browser
 import app.dex.ui.C
+import app.dex.ui.AppInfoScreen
+import app.dex.ui.AppsScreen
 import app.dex.ui.CleanerScreen
+import app.dex.ui.ControlScreen
+import app.dex.ui.ReportScreen
+import app.dex.ui.ReportsScreen
 import app.dex.ui.DexTheme
 import app.dex.ui.Home
 import app.dex.ui.Preview
@@ -139,11 +144,12 @@ fun App(m: Model) {
         Screen.Home -> Tab.HOME
         is Screen.Browse, is Screen.Search, is Screen.Preview -> Tab.BROWSE
         Screen.Cleaner, Screen.Trash -> Tab.CLEAN
+        Screen.Control, is Screen.Apps, is Screen.AppInfo, Screen.Reports, is Screen.ReportText -> Tab.CONTROL
         else -> null
     }
     fun goTab(t: Tab) {
         m.home()
-        when (t) { Tab.BROWSE -> m.browse(m.lastBrowse); Tab.CLEAN -> m.go(Screen.Cleaner); Tab.HOME -> {} }
+        when (t) { Tab.BROWSE -> m.browse(m.lastBrowse); Tab.CLEAN -> m.go(Screen.Cleaner); Tab.CONTROL -> m.go(Screen.Control); Tab.HOME -> {} }
     }
 
     Column(Modifier.fillMaxSize().background(C.bg)) {
@@ -174,6 +180,11 @@ fun App(m: Model) {
                                 Screen.Trash -> TrashScreen(m)
                                 Screen.Digix -> DigixScreen(m)
                                 Screen.Settings -> SettingsScreen(m)
+                                Screen.Control -> ControlScreen(m)
+                                is Screen.Apps -> AppsScreen(m, s.view)
+                                is Screen.AppInfo -> AppInfoScreen(m, s.pkg)
+                                Screen.Reports -> ReportsScreen(m)
+                                is Screen.ReportText -> ReportScreen(m, s.name)
                             }
                         }
                     }
