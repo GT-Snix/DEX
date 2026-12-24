@@ -17,4 +17,7 @@ interface IFileService {
     int version() = 12;
     String report(String name) = 13;
     String appAction(String action, String pkg) = 14;
+    String applyMode(String id, String spec) = 15;
+    String currentMode() = 16;
+    String batteryLog() = 17;
 }

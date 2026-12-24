@@ -149,6 +149,12 @@ fun ControlScreen(m: Model) {
             item { live?.let { LiveCard(it, temps) } }
             if (!ready) item { DigixCard { m.go(Screen.Digix) } }
 
+            item {
+                Row(Modifier.padding(horizontal = 16.dp).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Pill("Modes", filled = true, modifier = Modifier.weight(1f)) { m.go(Screen.Modes) }
+                    Pill("Diagnostics", modifier = Modifier.weight(1f)) { m.go(Screen.Diagnostics) }
+                }
+            }
             item { Section("Apps") }
             item {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

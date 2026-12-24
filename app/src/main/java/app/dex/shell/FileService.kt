@@ -75,6 +75,14 @@ class FileService : IFileService.Stub() {
         return if (bad) out.trim().lines().firstOrNull()?.take(200)?.ifEmpty { null } ?: "Android refused (code $code)" else ""
     }
 
+    private val modes = ModeControl { run(*it) }
+    private val battery = BatteryLog(mode = { modes.current }) { run(*it) }
+    /** Started by the server only, so nothing runs twice. */
+    fun startBatteryLog() = Thread({ battery.loop() }, "digix-battery").apply { isDaemon = true }.start()
+    override fun applyMode(id: String, spec: String): String { battery.sample(); return modes.apply(id, spec).also { battery.sample() } }
+    override fun currentMode(): String = modes.current
+    override fun batteryLog(): String = battery.text()
+
     private companion object { const val MAX_REPORT = 240_000 }
 
     private fun run(vararg cmd: String): Pair<Int, String> = try {

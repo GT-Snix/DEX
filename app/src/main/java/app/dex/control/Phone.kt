@@ -23,11 +23,11 @@ import kotlin.math.abs
 data class Live(
     val coresMhz: List<Int?>, val coresMax: List<Int?>, val ramTotal: Long, val ramFree: Long, val swapTotal: Long, val swapFree: Long,
     val battery: Int?, val charging: Boolean, val batteryTemp: Float?, val volts: Float?, val milliamps: Int?, val cycles: Int?,
-    val uptime: Long,
+    val uptime: Long, val healthCode: Int = 0,
 )
 
 data class Proc(val name: String, val ram: String, val cpu: Float)
-data class Temp(val name: String, val celsius: Float)
+data class Temp(val name: String, val celsius: Float, val status: Int = 0)
 data class Line(val name: String, val value: String)
 
 object Phone {
@@ -52,7 +52,7 @@ object Phone {
             // Android says microamps, but some phones report milliamps; and phones disagree about the sign.
             raw?.let { abs(if (abs(it) >= 10_000) it / 1000 else it) },
             if (Build.VERSION.SDK_INT >= 34) b?.getIntExtra(BatteryManager.EXTRA_CYCLE_COUNT, -1)?.takeIf { it > 0 } else null,
-            SystemClock.elapsedRealtime(),
+            SystemClock.elapsedRealtime(), b?.getIntExtra(BatteryManager.EXTRA_HEALTH, 0) ?: 0,
         )
     }
 
@@ -66,11 +66,11 @@ object Phone {
         }
     fun top(): List<Proc>? = Digix.report(Report.TOP)?.let(::parseTop)
 
-    private val temp = Regex("Temperature\\{mValue=([-0-9.]+), mType=\\d+, mName=([^,]+), mStatus")
+    private val temp = Regex("Temperature\\{mValue=([-0-9.]+), mType=\\d+, mName=([^,]+), mStatus=(\\d+)")
     /** Live sensor values when the phone gives them; the cached list is only a fallback. */
     fun parseTemps(text: String): List<Temp> {
         val now = text.substringAfter("Current temperatures from HAL:", "").substringBefore("Current cooling devices")
-        return temp.findAll(now.ifBlank { text }).mapNotNull { m -> m.groupValues[1].toFloatOrNull()?.let { Temp(m.groupValues[2], it) } }
+        return temp.findAll(now.ifBlank { text }).mapNotNull { m -> m.groupValues[1].toFloatOrNull()?.let { Temp(m.groupValues[2], it, m.groupValues[3].toInt()) } }
             .filter { it.celsius in 1f..150f }.distinctBy { it.name }.sortedByDescending { it.celsius }.toList()
     }
     fun temps(): List<Temp>? = Digix.report(Report.THERMAL)?.let(::parseTemps)
@@ -90,6 +90,25 @@ object Phone {
         val c = Class.forName("com.android.internal.os.PowerProfile")
         (c.getMethod("getBatteryCapacity").invoke(c.getConstructor(Context::class.java).newInstance(ctx)) as Double).toInt().takeIf { it > 500 }
     } catch (_: Throwable) { null }
+
+    data class Capacity(val name: String, val mah: Int, val source: String, val rated: Boolean = false)
+
+    /** Every capacity figure this phone will give, each with where it came from. They are never blended into one number. */
+    fun capacities(ctx: Context): List<Capacity> {
+        val out = mutableListOf<Capacity>()
+        val t = Digix.report(Report.HEALTH) ?: ""
+        fun file(n: String) = Regex("/$n:(\\d+)").find(t)?.groupValues?.get(1)?.toLongOrNull()?.let { if (it > 100_000) (it / 1000).toInt() else it.toInt() }?.takeIf { it > 500 }
+        val design = file("charge_full_design")
+        (design ?: ratedMah(ctx))?.let { out += Capacity("Rated", it, if (design != null) "The battery's own chip" else "Set by the maker in Android", rated = true) }
+        file("charge_full")?.let { out += Capacity("Full charge now", it, "The battery's own chip") }
+        Regex("Last learned battery capacity: (\\d+) mAh").find(t)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 500 }
+            ?.let { out += Capacity("Learned", it, "Android, from watching real charges") }
+        val bm = ctx.getSystemService(BatteryManager::class.java)
+        val level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        val left = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
+        if (left > 100_000 && level in 20..100) out += Capacity("Worked out", (left / 10L / level).toInt(), "DEX, from the charge left ÷ $level%. Could be off by a few percent")
+        return out
+    }
 
     fun hardware(ctx: Context, p: Map<String, String>): List<Pair<String, List<Line>>> {
         fun s(v: String?) = v?.ifBlank { null } ?: "–"

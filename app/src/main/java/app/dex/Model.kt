@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.dex.archive.Archives
 import app.dex.fs.Fs
 import app.dex.fs.NeedsDigix
 import app.dex.fs.Node
@@ -35,6 +36,9 @@ sealed interface Screen {
     data class Apps(val view: String) : Screen
     data class AppInfo(val pkg: String) : Screen
     data object Reports : Screen
+    data object Modes : Screen
+    data object Diagnostics : Screen
+    data class Archive(val path: String, val into: String) : Screen
     data class ReportText(val name: String) : Screen
 }
 
@@ -170,6 +174,51 @@ class Model(app: Application) : AndroidViewModel(app) {
         else if (Fs.mkdir("$parent/$n")) null else "Couldn't create the folder"
     }
 
+    // --- archives ---
+
+    var extracting by mutableStateOf(false); private set
+    @Volatile private var stopExtract = false
+    /** The archive waiting for a password, and whether the last one tried was wrong. */
+    var passwordFor by mutableStateOf<String?>(null)
+    var passwordWrong by mutableStateOf(false); private set
+
+    fun cancelExtract() { stopExtract = true }
+    fun openArchive(path: String) { passwordWrong = false; go(Screen.Archive(path, path.substringBeforeLast('/'))) }
+
+    fun extract(path: String, into: String, password: String?) {
+        if (busy != null) { toast = "Wait for \"$busy\" to finish"; return }
+        val from = screen
+        stopExtract = false; extracting = true; passwordWrong = false; busy = "Extracting"
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching {
+                Archives.extract(path, into, password, { n, name -> viewModelScope.launch { if (extracting) busy = "Extracting ${app.dex.ui.fmtSize(n)} · ${name.substringAfterLast('/')}" } }, { stopExtract })
+            } }
+            extracting = false; busy = null; changed()
+            r.onSuccess { d ->
+                // Drop the temporary copy another app handed over; it can be large.
+                if (path.startsWith(getApplication<Application>().cacheDir.path)) File(path).delete()
+                toast = "Extracted ${d.files} files" + if (d.skipped.isEmpty()) "" else ". Skipped ${d.skipped.size} links or unsafe names."
+                if (screen == from) { back(); browse(d.folder) }
+            }.onFailure { e -> when (e) {
+                is Archives.NeedsPassword -> { passwordWrong = e.wrong; passwordFor = path }
+                is Archives.Cancelled -> toast = "Cancelled. Nothing was left behind."
+                else -> toast = e.message ?: "Couldn't extract this"
+            } }
+        }
+    }
+
+    /** An archive handed over by another app: DEX reads its own temporary copy and extracts to Downloads. */
+    fun openForeignArchive(ctx: Context, uri: android.net.Uri) = work("Opening the archive") {
+        val r = ctx.contentResolver
+        val name = (r.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "archive.zip")
+            .substringAfterLast('/').replace("..", "_")
+        val dir = File(ctx.cacheDir, "incoming").apply { deleteRecursively(); mkdirs() }
+        val f = File(dir, name)
+        (r.openInputStream(uri) ?: throw java.io.IOException("The other app didn't share the file")).use { i -> f.outputStream().use { i.copyTo(it) } }
+        withContext(Dispatchers.Main) { passwordWrong = false; go(Screen.Archive(f.path, "${Fs.root}/Download")) }
+        null
+    }
+
     fun restore(items: List<Trash.Item>) = work("Restoring ${items.size}") {
         val bad = items.count { Trash.restore(it) == null }
         if (bad == 0) "Restored ${items.size}" else "$bad couldn't be restored"
@@ -191,6 +240,7 @@ class Model(app: Application) : AndroidViewModel(app) {
     fun openFile(ctx: Context, n: Node) { quickLookNo = 0; quickLook = n }
 
     fun open(ctx: Context, path: String) {
+        if (Archives.handles(path.substringAfterLast('/'))) { openArchive(path); return }
         if (Fs.restricted(path)) { toast = "Other apps can't open files inside Android/data. Copy it out first."; return }
         val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri(ctx, path), mime(path))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)

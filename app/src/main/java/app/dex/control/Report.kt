@@ -26,11 +26,14 @@ enum class Report(val title: String, val about: String, val shell: List<List<Str
     SERVICES("Running services", "Background services by app", listOf(c("dumpsys activity services"))),
     NETWORK("Connections", "Open network sockets", listOf(c("cat /proc/net/tcp /proc/net/tcp6 /proc/net/udp /proc/net/udp6"))),
 
+    HEALTH("Battery health", "", listOf(c("dumpsys batterystats"), c("grep -H . /sys/class/power_supply/battery/charge_full /sys/class/power_supply/battery/charge_full_design /sys/class/power_supply/battery/cycle_count")),
+        keep = Regex("battery capacity:|/charge_full|/cycle_count")),
+
     // Used by the control room's own screens rather than listed.
     TOP("Busiest processes", "", listOf(c("top -b -n 2 -d 1 -m 12 -s 4 -o PID,USER,RES,%CPU,ARGS"))),
     PRIVACY("Sensor access", "", listOf(c("dumpsys appops --op CAMERA"), c("dumpsys appops --op RECORD_AUDIO"), c("dumpsys appops --op FINE_LOCATION"), c("dumpsys appops --op COARSE_LOCATION")),
         // The full text is far too long to hand over. These are the only lines Apps.parseAccess reads.
         keep = Regex("^\\s+Package \\S+:|^\\s+(CAMERA|RECORD_AUDIO|FINE_LOCATION|COARSE_LOCATION) \\(|Access: \\["));
 
-    companion object { val listed get() = entries.filter { it != TOP && it != PRIVACY } }
+    companion object { val listed get() = entries.filter { it.about.isNotEmpty() } }
 }

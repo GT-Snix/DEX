@@ -10,6 +10,7 @@ import android.os.IBinder
 import androidx.compose.runtime.mutableStateOf
 import app.dex.BuildConfig
 import app.dex.control.AppGuard
+import app.dex.control.Outcome
 import app.dex.control.Report
 import app.dex.fs.Backend
 import app.dex.fs.Node
@@ -80,6 +81,11 @@ object Digix {
     fun appAction(a: AppGuard.Action, pkg: String): String? = try {
         (svc ?: return "That needs Digix").appAction(a.name, pkg).ifEmpty { null }
     } catch (e: Exception) { e.message ?: "Digix stopped" }
+    fun currentMode(): String? = try { svc?.currentMode() } catch (_: Exception) { null }
+    fun batteryLog(): String? = try { svc?.batteryLog() } catch (_: Exception) { null }
+    fun applyMode(id: String, spec: String): List<Outcome>? = try {
+        svc?.applyMode(id, spec)?.lines()?.mapNotNull { l -> l.split('\t').takeIf { it.size == 3 }?.let { Outcome(it[0], it[1] == "ok", it[2]) } }
+    } catch (_: Exception) { null }
     fun trimCaches(): Boolean = try { svc?.trimCaches() == true } catch (_: Exception) { false }
 }
 

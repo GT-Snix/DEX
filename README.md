@@ -106,7 +106,7 @@ Every item says why it was flagged, and only the safe ones are picked by default
 
 Digix is DEX's built-in helper for the folders Android hides. It works like [Shizuku](https://github.com/RikkaApps/Shizuku), whose source I read to build it, but it lives inside DEX, so there's nothing else to install.
 
-When you start Digix, a small part of DEX's own APK runs with `app_process` as the shell user, the same user `adb shell` runs as. That server hands a binder to DEX through DEX's content provider. It checks that the provider really belongs to `app.dex`, it answers only DEX, and it only does a fixed set of jobs: file work, Android's cache trim, the read-only reports in the control room, and stopping, disabling or removing apps that aren't part of the system. It keeps running until the phone restarts.
+When you start Digix, a small part of DEX's own APK runs with `app_process` as the shell user, the same user `adb shell` runs as. That server hands a binder to DEX through DEX's content provider. It checks that the provider really belongs to `app.dex`, it answers only DEX, and it only does a fixed set of jobs: file work, Android's cache trim, the read-only reports in the control room, stopping, disabling or removing apps that aren't part of the system, and switching the settings a mode changes. Once a minute, while the phone is awake, it also notes the battery level, so the times in Modes are measured. It keeps running until the phone restarts.
 
 There are two ways to start it.
 
@@ -155,6 +155,43 @@ You can stop, disable or uninstall apps from here. DEX refuses to touch system a
 
 It isn't a virus scanner. It looks at what apps are allowed to do and where they came from, not at their code. Real sizes and last-used dates need Android's usage access, which Digix switches on by itself.
 
+### No. 009 Extractor
+
+<img src="docs/pixel/folder.svg" width="48" height="48" alt="" align="left">**Type:** Opener<br>**Habitat:** Any archive you tap
+
+<br clear="left">
+
+
+Tap an archive to see what's inside, then extract it into a new folder next to it. It reads ZIP, RAR (old and RAR5), 7z, TAR and its gz, bz2, xz and zst versions, ISO, CAB, LHA, CPIO and DEB, plus split RAR and 7z sets, as long as all the parts are in one folder. DEX also shows up under "Open with" for archives in other apps, and those extract to Downloads.
+
+- Password-protected ZIPs work. Password-protected RAR and 7z files don't yet, and DEX says so.
+- Nothing can be written outside the new folder, even if the archive tries.
+- If extracting fails or you cancel, the half-finished folder is removed.
+
+### No. 010 Modes
+
+<img src="docs/pixel/key.svg" width="48" height="48" alt="" align="left">**Type:** Shapeshifter<br>**Habitat:** Control, then Modes. Needs Digix
+
+<br clear="left">
+
+
+Calls only, Battery saver, Performance, Game, and Pro, where you pick everything yourself: refresh rate, game frame-rate limit, brightness, screen timeout, battery saver, background data, mobile data, Wi-Fi, Bluetooth and location.
+
+- After every change DEX asks Android what the setting is now. If the phone refused or ignored it, DEX tells you.
+- Normal puts everything back the way it was before the first mode, even after a restart.
+- Battery times come only from what was measured on your phone in that mode, always as a range. Until there's enough to go on, it says "Not measured yet".
+
+No app can overclock a phone without root, so Performance only lifts limits. Frame-rate limits work only for apps Android knows as games.
+
+### No. 011 Diagnostics
+
+<img src="docs/pixel/search.svg" width="48" height="48" alt="" align="left">**Type:** Medic<br>**Habitat:** Control, then Diagnostics
+
+<br clear="left">
+
+
+Battery temperature, voltage, current and cycles; every capacity figure the phone gives, each with its source; all temperature sensors; live motion, light and proximity sensors; and tests for the screen, touch, speaker, vibration and storage speed.
+
 ## Signing
 
 Releases are signed with DEX's own release key. If you want to check that an APK really came from this repo, its signing certificate's SHA-256 is:
@@ -182,6 +219,7 @@ On Xiaomi phones, turn on "Install via USB" in Developer options before installi
 
 - The Pokédex from the Pokémon games, the reason DEX looks the way it does: the red header, the numbered entries, the feeling of a device that knows everything in your pocket. DEX is a fan's tribute, not an official product. It isn't affiliated with or endorsed by Nintendo, Game Freak, Creatures or The Pokémon Company, and Pokémon and Pokédex are their trademarks. No art, names or other assets from the games are used: the logo and the pixel sprites here are original.
 
+- [libarchive](https://www.libarchive.org), through [libarchive-android](https://github.com/zhanghai/libarchive-android) (Apache-2.0), for reading archives.
 - [libadb-android](https://github.com/MuntashirAkon/libadb-android) for the adb client and Wireless debugging pairing (used under Apache-2.0).
 - [AndroidHiddenApiBypass](https://github.com/LSPosed/AndroidHiddenApiBypass). Pairing reads TLS keying material from Android's built-in Conscrypt, which Android marks as hidden, so DEX unlocks that one package only.
 - [Shizuku](https://github.com/RikkaApps/Shizuku), for showing how a shell-user server can hand a binder to an app.
@@ -192,6 +230,6 @@ On Xiaomi phones, turn on "Install via USB" in Developer options before installi
 - Per-app cache clearing hangs on HyperOS, so DEX trims all app caches at once through Android instead. Per-app cache sizes come from Android's last storage measurement, so they can be a few hours old.
 - Digix stops when the phone restarts, and needs one more start after DEX updates.
 - The Apps figure on the storage card is Android's own count of app code and data when Digix is running. Without Digix, DEX can only see the size of the installed APK files.
-- The control room is new and has only run on an Android 16 emulator so far. Anything a phone won't tell DEX shows as a dash. Battery health is an estimate.
+- The control room, modes, diagnostics and extractor are new and have only run on an Android 16 emulator so far. Anything a phone won't tell DEX shows as a dash. Battery health is an estimate.
 - Search walks folders by name and skips `Android/data` and `obb`.
-- Copy and move don't show per-file progress yet, and zip files can't be browsed yet.
+- Copy and move don't show per-file progress yet. Archives can be extracted, but DEX can't make them yet.

@@ -29,6 +29,7 @@ object AppGuard {
         "com.miui.player" to "Xiaomi Music",
         "com.miui.miservice" to "Services & feedback",
         "com.miui.yellowpage" to "Yellow pages",
+        "com.mi.android.globalFileexplorer" to "Xiaomi File Manager. DEX opens and extracts files instead",
         "com.xiaomi.barrage" to "Floating notifications in games",
         "com.indus.appstore" to "Indus Appstore",
         "com.google.android.apps.subscriptions.red" to "Google One",

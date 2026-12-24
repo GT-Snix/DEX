@@ -70,7 +70,7 @@ fun QuickLookSheet(m: Model) {
             Text("${typeLabel(n)} • ${fmtSize(n.size)} • ${fmtDate(n.modified)}", fontSize = 12.sp, color = C.dim, modifier = Modifier.padding(top = 2.dp))
             Spacer(Modifier.height(18.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill("Open", filled = true, modifier = Modifier.weight(1f)) {
+                Pill(if (app.dex.archive.Archives.handles(n.name)) "Extract" else "Open", filled = true, modifier = Modifier.weight(1f)) {
                     close()
                     if (n.ext in imageExt || n.ext in textExt) m.go(Screen.Preview(n.path)) else m.open(ctx, n.path)
                 }

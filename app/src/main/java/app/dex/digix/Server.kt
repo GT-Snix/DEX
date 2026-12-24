@@ -38,6 +38,7 @@ object Server {
         @Suppress("DEPRECATION") Looper.prepareMainLooper()
         val svc = FileService()
         Thread({ watch(svc) }, "digix-watch").apply { isDaemon = true }.start()
+        svc.startBatteryLog()
         log("running as uid $uid, pid ${Os.getpid()}")
         Looper.loop()
     }

@@ -58,6 +58,9 @@ import app.dex.ui.Browser
 import app.dex.ui.C
 import app.dex.ui.AppInfoScreen
 import app.dex.ui.AppsScreen
+import app.dex.ui.ArchiveScreen
+import app.dex.ui.DiagnosticsScreen
+import app.dex.ui.ModesScreen
 import app.dex.ui.CleanerScreen
 import app.dex.ui.ControlScreen
 import app.dex.ui.ReportScreen
@@ -112,6 +115,7 @@ class MainActivity : ComponentActivity() {
             "android.intent.action.VIEW_DOWNLOADS" -> m.browse("${Fs.root}/Download")
             Intent.ACTION_VIEW -> {
                 val d = i.data ?: return
+                if (i.type != "resource/folder" && i.type != "vnd.android.document/directory" && d.scheme == "content") { m.openForeignArchive(this, d); return }
                 val p = when (d.scheme) {
                     "file" -> d.path
                     else -> d.path?.substringAfter("primary:", "")?.takeIf { it.isNotEmpty() }?.let { "${Fs.root}/$it" }
@@ -142,9 +146,9 @@ fun App(m: Model) {
     val s = m.screen
     val tab = when (s) {
         Screen.Home -> Tab.HOME
-        is Screen.Browse, is Screen.Search, is Screen.Preview -> Tab.BROWSE
+        is Screen.Browse, is Screen.Archive, is Screen.Search, is Screen.Preview -> Tab.BROWSE
         Screen.Cleaner, Screen.Trash -> Tab.CLEAN
-        Screen.Control, is Screen.Apps, is Screen.AppInfo, Screen.Reports, is Screen.ReportText -> Tab.CONTROL
+        Screen.Control, is Screen.Apps, is Screen.AppInfo, Screen.Reports, is Screen.ReportText, Screen.Modes, Screen.Diagnostics -> Tab.CONTROL
         else -> null
     }
     fun goTab(t: Tab) {
@@ -183,6 +187,9 @@ fun App(m: Model) {
                                 Screen.Control -> ControlScreen(m)
                                 is Screen.Apps -> AppsScreen(m, s.view)
                                 is Screen.AppInfo -> AppInfoScreen(m, s.pkg)
+                                Screen.Modes -> ModesScreen(m)
+                                Screen.Diagnostics -> DiagnosticsScreen(m)
+                                is Screen.Archive -> ArchiveScreen(m, s.path, s.into)
                                 Screen.Reports -> ReportsScreen(m)
                                 is Screen.ReportText -> ReportScreen(m, s.name)
                             }
